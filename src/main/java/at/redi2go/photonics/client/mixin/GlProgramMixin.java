@@ -10,7 +10,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin({GlProgram.class})
+@Mixin(
+   value = {GlProgram.class},
+   remap = false
+)
 public class GlProgramMixin implements GlProgramExt {
    @Unique
    private PhotonicsShader photonicsShader = null;

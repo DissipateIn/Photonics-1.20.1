@@ -9,7 +9,10 @@ import net.irisshaders.iris.shadows.ShadowCompositeRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin({ShadowCompositeRenderer.class})
+@Mixin(
+   value = {ShadowCompositeRenderer.class},
+   remap = false
+)
 public class ShadowCompositeRendererMixin {
    @WrapOperation(
       method = {"renderAll"},

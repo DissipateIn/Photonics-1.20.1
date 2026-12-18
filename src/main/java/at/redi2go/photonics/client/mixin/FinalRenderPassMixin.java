@@ -9,7 +9,10 @@ import net.irisshaders.iris.pipeline.FinalPassRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin({FinalPassRenderer.class})
+@Mixin(
+   value = {FinalPassRenderer.class},
+   remap = false
+)
 public class FinalRenderPassMixin {
    @WrapOperation(
       method = {"renderFinalPass"},

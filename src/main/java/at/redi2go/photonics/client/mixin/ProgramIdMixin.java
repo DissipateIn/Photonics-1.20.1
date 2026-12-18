@@ -32,7 +32,7 @@ public class ProgramIdMixin {
    @Unique
    private static ProgramId addVariant(String internalName, ProgramGroup group, String name) {
       ArrayList<ProgramId> variants = new ArrayList<>(Arrays.asList($VALUES));
-      ProgramId instrument = invokeInit(internalName, variants.getLast().ordinal() + 1, group, name);
+      ProgramId instrument = invokeInit(internalName, variants.get(variants.size() - 1).ordinal() + 1, group, name);
       variants.add(instrument);
       $VALUES = variants.toArray(new ProgramId[0]);
       return instrument;

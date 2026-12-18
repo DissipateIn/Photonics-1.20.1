@@ -30,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 )
 public class IncludeGraphMixin {
    @Inject(
-      method = {"<init>(Ljava/nio/file/Path;Lcom/google/common/collect/ImmutableList;Z)V"},
+      method = {"<init>(Ljava/nio/file/Path;Lcom/google/common/collect/ImmutableList;)V"},
       at = {@At(
          value = "INVOKE",
          target = "Ljava/util/HashSet;<init>(Ljava/util/Collection;)V",
@@ -38,7 +38,7 @@ public class IncludeGraphMixin {
          shift = Shift.AFTER
       )}
    )
-   private void afterInitArrayList(Path root, ImmutableList<Path> startingPaths, boolean isZip, CallbackInfo ci, @Local List<AbsolutePackPath> queue) {
+   private void afterInitArrayList(Path root, ImmutableList<AbsolutePackPath> startingPaths, CallbackInfo ci, @Local List<AbsolutePackPath> queue) {
       try {
          Path path = Path.of(Objects.requireNonNull(this.getClass().getClassLoader().getResource("assets/photonics/shaders")).toURI());
 
@@ -65,7 +65,7 @@ public class IncludeGraphMixin {
    }
 
    @Redirect(
-      method = {"<init>(Ljava/nio/file/Path;Lcom/google/common/collect/ImmutableList;Z)V"},
+      method = {"<init>(Ljava/nio/file/Path;Lcom/google/common/collect/ImmutableList;)V"},
       at = @At(
          value = "INVOKE",
          target = "Ljava/util/Set;contains(Ljava/lang/Object;)Z"

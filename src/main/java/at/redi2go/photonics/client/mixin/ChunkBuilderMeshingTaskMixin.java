@@ -26,7 +26,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin({ChunkBuilderMeshingTask.class})
+@Mixin(
+   value = {ChunkBuilderMeshingTask.class},
+   remap = false
+)
 public class ChunkBuilderMeshingTaskMixin {
    @Inject(
       method = {"execute(Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lme/jellysquid/mods/sodium/client/util/task/CancellationToken;)Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;"},

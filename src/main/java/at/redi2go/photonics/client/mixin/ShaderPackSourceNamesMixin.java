@@ -7,7 +7,10 @@ import net.irisshaders.iris.shaderpack.include.ShaderPackSourceNames;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin({ShaderPackSourceNames.class})
+@Mixin(
+   value = {ShaderPackSourceNames.class},
+   remap = false
+)
 public class ShaderPackSourceNamesMixin {
    @WrapOperation(
       method = {"findPotentialStarts"},

@@ -61,13 +61,13 @@ public abstract class ShaderPackMixin {
    }
 
    @Inject(
-      method = {"<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;Z)V"},
+      method = {"<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;)V"},
       at = {@At(
          value = "INVOKE",
          target = "Ljava/util/EnumMap;<init>(Ljava/lang/Class;)V"
       )}
    )
-   private void init(Path root, Map<String, String> changedConfigs, ImmutableList<StringPair> environmentDefines, boolean isZip, CallbackInfo ci) {
+   private void init(Path root, Map<String, String> changedConfigs, ImmutableList<StringPair> environmentDefines, CallbackInfo ci) {
       Raytracer.reloadPatches();
       Raytracer.SHADERPACK_CHANGED_OPTIONS = changedConfigs;
 
@@ -108,7 +108,7 @@ public abstract class ShaderPackMixin {
    }
 
    @Inject(
-      method = {"lambda$new$8"},
+      method = {"lambda$new$9"},
       at = {@At(
          value = "INVOKE",
          target = "Lnet/irisshaders/iris/shaderpack/preprocessor/JcppProcessor;glslPreprocessSource(Ljava/lang/String;Ljava/lang/Iterable;)Ljava/lang/String;",
@@ -116,21 +116,21 @@ public abstract class ShaderPackMixin {
       )},
       remap = false
    )
-   private static void lambda$new$8Pre(
+   private static void lambda$new$9Pre(
       List disabledPrograms, IncludeProcessor includeProcessor, Iterable finalEnvironmentDefines1, AbsolutePackPath path, CallbackInfoReturnable<String> cir
    ) {
       isPhotonicsSource = path.getPathString().contains("photonics");
    }
 
    @WrapOperation(
-      method = {"lambda$new$8"},
+      method = {"lambda$new$9"},
       at = {@At(
          value = "INVOKE",
          target = "Lnet/irisshaders/iris/shaderpack/preprocessor/JcppProcessor;glslPreprocessSource(Ljava/lang/String;Ljava/lang/Iterable;)Ljava/lang/String;"
       )},
       remap = false
    )
-   private static String lambda$new$8Post(String source, Iterable<StringPair> environmentDefines, Operation<String> original) {
+   private static String lambda$new$9Post(String source, Iterable<StringPair> environmentDefines, Operation<String> original) {
       UniformPatcher.prepare();
 
       try {
@@ -141,7 +141,7 @@ public abstract class ShaderPackMixin {
    }
 
    @Inject(
-      method = {"<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;Z)V"},
+      method = {"<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;)V"},
       at = {@At(
          value = "INVOKE",
          target = "Lcom/google/common/collect/ImmutableList;copyOf(Ljava/util/Collection;)Lcom/google/common/collect/ImmutableList;",
@@ -152,7 +152,6 @@ public abstract class ShaderPackMixin {
       Path root,
       Map<String, String> changedConfigs,
       ImmutableList<StringPair> environmentDefines,
-      boolean isZip,
       CallbackInfo ci,
       @Local(name = {"envDefines1"}) ArrayList<StringPair> envDefines1
    ) {
@@ -185,7 +184,7 @@ public abstract class ShaderPackMixin {
    }
 
    @Inject(
-      method = {"<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;Z)V"},
+      method = {"<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;)V"},
       at = {@At(
          value = "INVOKE",
          target = "Lcom/google/common/collect/ImmutableList;copyOf(Ljava/util/Collection;)Lcom/google/common/collect/ImmutableList;",
@@ -196,7 +195,6 @@ public abstract class ShaderPackMixin {
       Path root,
       Map<String, String> changedConfigs,
       ImmutableList<StringPair> environmentDefines,
-      boolean isZip,
       CallbackInfo ci,
       @Local(name = {"newEnvDefines"}) List<StringPair> newEnvDefines
    ) {
@@ -242,7 +240,7 @@ public abstract class ShaderPackMixin {
    }
 
    @ModifyArgs(
-      method = {"lambda$new$8"},
+      method = {"lambda$new$9"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/irisshaders/iris/shaderpack/preprocessor/JcppProcessor;glslPreprocessSource(Ljava/lang/String;Ljava/lang/Iterable;)Ljava/lang/String;"
