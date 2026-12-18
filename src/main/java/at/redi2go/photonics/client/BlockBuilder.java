@@ -6,12 +6,11 @@ import at.redi2go.photonics.client.rendering.world.PBlock;
 import at.redi2go.photonics.client.rendering.world.buffer.GlMemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryOwner;
 import at.redi2go.photonics.client.rendering.world.buffer.SimpleMemoryOwner;
+import at.redi2go.photonics.client.mixin.GameRendererAccessor;
 import com.mojang.blaze3d.platform.GlStateManager.Viewport;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -52,7 +51,9 @@ public class BlockBuilder {
       if (bufferBuilder != null) {
          return bufferBuilder;
       } else {
-         RENDER_TYPE_BUFFER_BUILDERS.put(renderType, bufferBuilder = new BufferBuilder(new ByteBufferBuilder(4096), renderType.mode(), renderType.format()));
+         bufferBuilder = new BufferBuilder(4096);
+         bufferBuilder.begin(renderType.mode(), renderType.format());
+         RENDER_TYPE_BUFFER_BUILDERS.put(renderType, bufferBuilder);
          return bufferBuilder;
       }
    };
@@ -124,53 +125,30 @@ public class BlockBuilder {
       SCHEMATIC_MEMORY_MANAGER.queueUpload(SCHEMATIC_MEMORY);
       SCHEMATIC_MEMORY_MANAGER.upload();
       RENDER_TYPE_BUFFER_BUILDERS.forEach((renderType, bufferBuilder) -> {
-         MeshData meshData = bufferBuilder.build();
-
-         label53: {
-            try {
-               if (meshData == null) {
-                  break label53;
-               }
-
-               BLOCK_RENDERER.upload(meshData);
-               ShaderInstance shader = minecraft.gameRenderer.getShader(SCHEMATIC_SHADER_BY_FORMAT.get(renderType.format()));
-               if (shader == null) {
-                  throw new IllegalStateException("There is no shader for vertex format " + renderType.format());
-               }
-
-               renderType.setupRenderState();
-               RenderSystem.setShader(() -> shader);
-               RenderSystem.disableCull();
-               int blockIndex = SCHEMATIC_MEMORY_MANAGER.findInProgramIndex(shader.getId());
-               SCHEMATIC_MEMORY_MANAGER.bind(shader.getId(), blockIndex, 0);
-
-               for (RENDER_INDEX = 0; RENDER_INDEX < 3; RENDER_INDEX++) {
-                  BLOCK_RENDERER.drawWithShader(modelViewMatrix, identityMatrix, RenderSystem.getShader());
-               }
-
-               renderType.clearRenderState();
-            } catch (Throwable var9x) {
-               if (meshData != null) {
-                  try {
-                     meshData.close();
-                  } catch (Throwable var8x) {
-                     var9x.addSuppressed(var8x);
-                  }
-               }
-
-               throw var9x;
-            }
-
-            if (meshData != null) {
-               meshData.close();
-            }
-
+         // 1.20.1: BufferBuilder.end() yields a RenderedBuffer (1.21 used MeshData)
+         BufferBuilder.RenderedBuffer meshData = bufferBuilder.end();
+         if (meshData.isEmpty()) {
+            meshData.release();
             return;
          }
 
-         if (meshData != null) {
-            meshData.close();
+         BLOCK_RENDERER.upload(meshData);
+         ShaderInstance shader = ((GameRendererAccessor)minecraft.gameRenderer).getShaders().get(SCHEMATIC_SHADER_BY_FORMAT.get(renderType.format()));
+         if (shader == null) {
+            throw new IllegalStateException("There is no shader for vertex format " + renderType.format());
          }
+
+         renderType.setupRenderState();
+         RenderSystem.setShader(() -> shader);
+         RenderSystem.disableCull();
+         int blockIndex = SCHEMATIC_MEMORY_MANAGER.findInProgramIndex(shader.getId());
+         SCHEMATIC_MEMORY_MANAGER.bind(shader.getId(), blockIndex, 0);
+
+         for (RENDER_INDEX = 0; RENDER_INDEX < 3; RENDER_INDEX++) {
+            BLOCK_RENDERER.drawWithShader(modelViewMatrix, identityMatrix, RenderSystem.getShader());
+         }
+
+         renderType.clearRenderState();
       });
       RENDER_TYPE_BUFFER_BUILDERS.clear();
       RenderSystem.enableCull();

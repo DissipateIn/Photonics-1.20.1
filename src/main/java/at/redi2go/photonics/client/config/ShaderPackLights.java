@@ -21,7 +21,6 @@ import java.util.Map.Entry;
 import net.irisshaders.iris.shaderpack.IdMap;
 import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.shaderpack.materialmap.BlockEntry;
-import net.irisshaders.iris.shaderpack.materialmap.TagEntry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -88,7 +87,8 @@ public class ShaderPackLights implements LightsProvider, Variable.Owner {
             IdMap idMap = this.shaderPack.getIdMap();
             int id = Integer.parseInt(name);
             List<BlockEntry> blocks = (List<BlockEntry>)idMap.getBlockProperties().getOrDefault(id, null);
-            List<TagEntry> tags = (List<TagEntry>)idMap.getTagEntries().getOrDefault(id, null);
+            // Oculus 1.8.0 (older Iris) has no tag entries in block.properties; only block entries are supported
+            List<Object> tags = null;
             return blocks == null && tags == null ? Optional.empty() : Optional.of((T)(new ShaderPackLights.ShaderLightBlock(blocks, tags)));
          } catch (NumberFormatException var7) {
             return Optional.empty();
@@ -119,9 +119,9 @@ public class ShaderPackLights implements LightsProvider, Variable.Owner {
       @Nullable
       private final List<BlockEntry> blocks;
       @Nullable
-      private final List<TagEntry> tags;
+      private final List<Object> tags;
 
-      private ShaderLightBlock(@Nullable List<BlockEntry> blocks, @Nullable List<TagEntry> tags) {
+      private ShaderLightBlock(@Nullable List<BlockEntry> blocks, @Nullable List<Object> tags) {
          this.blocks = blocks;
          this.tags = tags;
       }
@@ -137,20 +137,6 @@ public class ShaderPackLights implements LightsProvider, Variable.Owner {
             }
          }
 
-         if (this.tags != null) {
-            for (TagEntry tag : this.tags) {
-               ResourceLocation id = new ResourceLocation(tag.id().getNamespace(), tag.id().getName());
-               TagKey<Block> key = TagKey.create(Registries.BLOCK, id);
-               BuiltInRegistries.BLOCK.getTag(key).ifPresent(blocks -> {
-                  for (Holder<Block> block : blocks) {
-                     if (!ShaderPackLights.this.usedBlocks.contains(block.value())) {
-                        out.add(new ShaderPackLights.ShaderPredicate((Block)block.value(), tag.propertyPredicates()));
-                     }
-                  }
-               });
-            }
-         }
-
          return out;
       }
 
@@ -160,7 +146,7 @@ public class ShaderPackLights implements LightsProvider, Variable.Owner {
       }
 
       @Nullable
-      public List<TagEntry> tags() {
+      public List<Object> tags() {
          return this.tags;
       }
 

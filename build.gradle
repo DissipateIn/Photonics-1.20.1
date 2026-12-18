@@ -55,6 +55,11 @@ dependencies {
     compileOnly 'org.jetbrains:annotations:24.1.0'
     compileOnly 'org.jspecify:jspecify:1.0.0'
 
+    // Compile-time only: MixinExtras is jar-in-jar'd by Embeddium at runtime, JCPP by Oculus
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.3.5'
+    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.3.5'
+    compileOnly 'org.anarres:jcpp:1.4.14'
+
     // Oculus (Iris for Forge 1.20.1) + Embeddium (Sodium for Forge 1.20.1), from ./libs
     implementation fg.deobf('local:oculus-mc1.20.1:1.8.0')
     implementation fg.deobf('local:embeddium:0.3.31+mc1.20.1')
