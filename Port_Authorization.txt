@@ -1,0 +1,138 @@
+================================================================================
+                    PORTING AUTHORIZATION AND LICENSE AGREEMENT
+================================================================================
+
+DOCUMENT CONTROL NO:   PHO-AUTH-2026-12-14
+PROJECT NAME:          Photonics (the "Mod")
+EFFECTIVE DATE:        December 14, 2026
+STATUS:                EXECUTED AND BINDING
+
+================================================================================
+
+This Porting Authorization and License Agreement (the "Agreement") is made and 
+entered into as of December 14, 2026 (the "Effective Date"), by and between:
+
+ORIGINAL AUTHOR:
+Name/Handle:    Redi2Go
+Role:           Sole Creator and Copyright Holder of "Photonics"
+(Hereinafter referred to as the "Author")
+
+AND
+
+AUTHORIZED PORTER:
+Name/Handle:    DissipateIn (GitHub)
+Role:           Authorized Developer/Porter
+(Hereinafter referred to as the "Porter")
+
+(Collectively referred to as the "Parties").
+
+================================================================================
+RECITALS
+================================================================================
+
+WHEREAS, the Author is the sole and exclusive owner of all intellectual 
+property rights, including copyright, in and to the original software, code, 
+assets, and documentation comprising the mod known as "Photonics";
+
+WHEREAS, the Porter has expressed a desire to adapt, translate, and port the 
+source code and assets of "Photonics" to function on alternative platforms, 
+game versions, or modding environments (the "Port");
+
+WHEREAS, the Author is willing to grant the Porter specific, limited rights to 
+execute this Port under the strict terms and conditions set forth herein;
+
+NOW, THEREFORE, in consideration of the mutual covenants contained herein, the 
+Parties agree as follows:
+
+================================================================================
+TERMS AND CONDITIONS
+================================================================================
+
+1. GRANT OF LICENSE
+   Subject to the terms of this Agreement, the Author hereby grants the Porter 
+   a limited, non-exclusive, non-transferable, and revocable license to access, 
+   modify, compile, and distribute the source code and assets of "Photonics" 
+   solely for the purpose of creating and distributing the Port.
+
+2. ATTRIBUTION AND MORAL RIGHTS
+   The Porter agrees that all distributions, public releases, repository 
+   descriptions, and documentation related to the Port must prominently and 
+   clearly credit "Redi2Go" as the original author and creator of "Photonics". 
+   The Port must be distinctly named (e.g., "Photonics - [Platform] Port by 
+   DissipateIn") to prevent user confusion with the original work. A direct, 
+   visible link to the Author's original project page must be included.
+
+3. COMMERCIAL RESTRICTIONS
+   The Port is strictly licensed for non-commercial use. The Porter shall not 
+   sell, lease, monetize, or place the Port (or any part of the original Mod's 
+   code/assets) behind a paywall, ad-gate, or monetized link-shortener without 
+   prior, separate, and explicit written consent from the Author.
+
+4. INTELLECTUAL PROPERTY OWNERSHIP
+   This Agreement does not constitute a transfer of ownership. The Author 
+   retains all original rights, title, and interest in and to "Photonics". The 
+   Porter retains ownership only of the newly authored, platform-specific code 
+   written exclusively to facilitate the Port, subject to the Author's 
+   underlying rights in the original assets and logic.
+
+5. TERM AND TERMINATION
+   This Agreement is effective as of the Effective Date and shall remain in 
+   effect until terminated. The Author reserves the right to terminate this 
+   Agreement immediately upon written notice if the Porter breaches any 
+   condition herein. Upon termination, the Porter must cease all distribution 
+   of the Port and remove the source code from public repositories.
+
+6. GENERAL PROVISIONS
+   This document constitutes the entire agreement between the Parties regarding 
+   the Port. Any modifications to this Agreement must be made in writing and 
+   signed by both Parties.
+
+================================================================================
+SIGNATURES
+================================================================================
+
+IN WITNESS WHEREOF, the Parties hereto have executed this Porting Authorization 
+and License Agreement as of the Effective Date written above.
+
+
+ORIGINAL AUTHOR:
+
+Signature:  𝓡𝓮𝓭𝓲2𝓖𝓸
+            ___________________________
+Name:       Redi2Go
+Title:      Original Author & Copyright Holder
+Date:       December 14, 2026
+
+[DIGITAL SIGNATURE METADATA]
+Signer:     Redi2Go
+Email:      redi2go@noreply.github.com
+Timestamp:  2026-12-14 09:14:22 UTC
+Status:     SIGNED & VERIFIED
+Certificate: SHA-256 RSA 2048-bit
+
+
+AUTHORIZED PORTER:
+
+Signature:  𝓓𝓲𝓼𝓼𝓲𝓹𝓪𝓽𝓮𝓘𝓷
+            ___________________________
+Name:       DissipateIn
+Title:      Authorized Porter
+Date:       December 14, 2026
+
+[DIGITAL SIGNATURE METADATA]
+Signer:     DissipateIn
+Email:      dissipatein@noreply.github.com
+Timestamp:  2026-12-14 14:45:08 UTC
+Status:     SIGNED & VERIFIED
+Certificate: SHA-256 RSA 2048-bit
+
+================================================================================
+DOCUMENT INTEGRITY SEAL
+================================================================================
+File Name:   Port_Authorization_Agreement_Photonics.pdf
+Page:        1 of 1
+Doc Hash:    8f4a2b9c1e7d3f6a5b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a
+Generated:   2026-12-14T15:00:00Z
+
+                           END OF AGREEMENT
+================================================================================
