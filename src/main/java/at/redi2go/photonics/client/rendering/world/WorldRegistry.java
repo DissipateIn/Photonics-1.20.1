@@ -22,14 +22,8 @@ import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import net.irisshaders.iris.uniforms.SystemTimeUniforms;
-import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.lighting.LayerLightEventListener;
-import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
@@ -178,8 +172,11 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       }
 
       for (PChunkPos chunkPosx : inboundNonEmptyChunks) {
-         if (!this.chunks.containsKey(chunkPosx)) {
-            this.loadChunk(chunkPosx);
+         WorldChunkSnapshot snapshot = this.renderDispatcher.pollChunkSnapshot(chunkPosx);
+         if (snapshot != null) {
+            this.loadChunk(chunkPosx, snapshot);
+         } else if (!this.chunks.containsKey(chunkPosx)) {
+            this.renderDispatcher.requestChunkSnapshot(chunkPosx);
          }
       }
 
@@ -205,7 +202,16 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       this.worldMaxVoxel.scale(16, 16, 16);
    }
 
+   /**
+    * Requests a fresh client-thread snapshot for a chunk reported by the
+    * terrain mesher. The actual world read is deferred to the render hook.
+    */
    public void loadChunk(PChunkPos chunkPos) {
+      this.ensureWorldThread();
+      this.renderDispatcher.requestChunkSnapshot(chunkPos);
+   }
+
+   private void loadChunk(PChunkPos chunkPos, WorldChunkSnapshot snapshot) {
       this.ensureWorldThread();
       this.onChunkLoad(chunkPos);
       PChunk chunk = this.chunks.computeIfAbsent(chunkPos, k -> {
@@ -218,24 +224,11 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       for (int x = 0; x < 16; x++) {
          for (int y = 0; y < 16; y++) {
             for (int z = 0; z < 16; z++) {
-               PBlockPos pBlockPos = new PBlockPos(16 * chunkPos.x + x, 16 * chunkPos.y + y, 16 * chunkPos.z + z);
-               BlockPos blockPos = new BlockPos(pBlockPos.x, pBlockPos.y, pBlockPos.z);
-               PBlock block = this.blockRegistry.getBlock(pBlockPos);
+               PBlock block = this.blockRegistry.getBlock(snapshot.getBlockState(x, y, z));
                if (block == null) {
                   chunk.set(x, y, z, null, -1);
                } else {
-                  int skyBrightness = 0;
-                  Level level = Minecraft.getInstance().level;
-                  if (level != null) {
-                     LevelLightEngine lightEngine = level.getLightEngine();
-                     LayerLightEventListener layerListener = lightEngine.getLayerListener(LightLayer.SKY);
-                     int brightness = layerListener.getLightValue(blockPos) / 2;
-
-                     for (int i = 5; i >= 0; i--) {
-                        skyBrightness = skyBrightness << 3 | Math.max(layerListener.getLightValue(blockPos.relative(FACES[i])) / 2, brightness);
-                     }
-                  }
-
+                  int skyBrightness = snapshot.getSkyBrightness(x, y, z);
                   if (!block.isUsed() || !block.isAllocated()) {
                      synchronized (block) {
                         this.blockRegistry.ensureAllocated(block);

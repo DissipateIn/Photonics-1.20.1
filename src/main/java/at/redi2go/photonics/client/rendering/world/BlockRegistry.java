@@ -10,7 +10,6 @@ import at.redi2go.photonics.client.rendering.schematics.AirEntry;
 import at.redi2go.photonics.client.rendering.schematics.Schematic;
 import at.redi2go.photonics.client.rendering.util.IrisUtil;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryManager;
-import at.redi2go.photonics.client.rendering.world.position.PBlockPos;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.UnmodifiableIterator;
 import java.io.IOException;
@@ -25,14 +24,12 @@ import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceProvider;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -192,22 +189,6 @@ public class BlockRegistry implements Destructable {
       }
 
       return this.memoryManager.upload();
-   }
-
-   public PBlock getBlock(PBlockPos blockPosition) {
-      Level level = Minecraft.getInstance().level;
-      if (level == null) {
-         return null;
-      } else {
-         BlockState blockState;
-         try {
-            blockState = level.getBlockState(new BlockPos(blockPosition.x, blockPosition.y, blockPosition.z));
-         } catch (Exception var5) {
-            blockState = Blocks.AIR.defaultBlockState();
-         }
-
-         return this.getBlock(blockState);
-      }
    }
 
    public PBlock getBlock(BlockState blockState) {

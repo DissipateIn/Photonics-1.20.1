@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.rendering.opengl.rendering;
 
 import at.redi2go.photonics.client.rendering.opengl.objects.TextureObject;
+import at.redi2go.photonics.client.rendering.world.WorldChunkSnapshot;
 import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
 import java.util.Set;
 import org.jetbrains.annotations.NonNls;
@@ -17,6 +18,10 @@ public interface IRenderDispatcher {
    Vector3d getCameraPosition();
 
    boolean isChunkEmpty(PChunkPos var1);
+
+   void requestChunkSnapshot(PChunkPos chunkPos);
+
+   WorldChunkSnapshot pollChunkSnapshot(PChunkPos chunkPos);
 
    Matrix4f getModelViewProjectionMatrix(Vector3f var1);
 
