@@ -218,18 +218,18 @@ public class BlockRegistry implements Destructable {
          if (block != null) {
             return block;
          } else {
-            block = new PBlock(IrisUtil.getBlockId(blockState), () -> EMPTY_BLOCK);
-            Raytracer.INSTANCE.getWorldRegistry().getLightRegistry().registerBlockState(blockState, block);
-            this.blockSchematicCache.put(blockState, block);
+            final PBlock newBlock = new PBlock(IrisUtil.getBlockId(blockState), () -> EMPTY_BLOCK);
+            Raytracer.INSTANCE.getWorldRegistry().getLightRegistry().registerBlockState(blockState, newBlock);
+            this.blockSchematicCache.put(blockState, newBlock);
             Schematic schematic = loadSchematicFromDisk(blockState, false);
             if (schematic == null) {
-               BlockBuilder.streamBlockBuild(blockState, block);
+               BlockBuilder.streamBlockBuild(blockState, newBlock);
             } else {
                schematic.initialize();
-               schematic.optimizeThreaded().thenRun(() -> Raytracer.INSTANCE.queueUrgentBuildJob(() -> block.setCompiledSchematicSupplier(() -> schematic)));
+               schematic.optimizeThreaded().thenRun(() -> Raytracer.INSTANCE.queueUrgentBuildJob(() -> newBlock.setCompiledSchematicSupplier(() -> schematic)));
             }
 
-            return block;
+            return newBlock;
          }
       }
    }
