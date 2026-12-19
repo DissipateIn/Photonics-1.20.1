@@ -1,5 +1,7 @@
 package at.redi2go.photonics.client.rendering.world.buffer;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.util.BufferUtils;
 import java.nio.ByteBuffer;
@@ -97,6 +99,7 @@ public class GlMemoryManager implements MemoryManager {
     */
    @Override
    public boolean upload() {
+      RenderSystem.assertOnRenderThread();
       List<MemoryOwner> owners = new ArrayList<>();
       synchronized (this) {
          if (!this.isOpen()) {
@@ -173,6 +176,7 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    public synchronized void download(Consumer<ByteBuffer> downloadContext) {
+      RenderSystem.assertOnRenderThread();
       this.ensureAllocated();
       GL15.glBindBuffer(this.target.target, this.id);
       ByteBuffer downloadedBuffer = GL15.glMapBuffer(this.target.target, 35002, null);
@@ -215,6 +219,7 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    private synchronized void ensureAllocated() {
+      RenderSystem.assertOnRenderThread();
       this.ensureOpen();
       if (this.id == 0) {
          this.id = GL15.glGenBuffers();
@@ -235,6 +240,7 @@ public class GlMemoryManager implements MemoryManager {
 
    @Override
    public synchronized void free() {
+      RenderSystem.assertOnRenderThread();
       if (this.id > 0) {
          GL15.glDeleteBuffers(this.id);
       }
