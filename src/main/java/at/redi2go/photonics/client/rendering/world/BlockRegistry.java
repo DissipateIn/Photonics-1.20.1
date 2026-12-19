@@ -146,7 +146,6 @@ public class BlockRegistry implements Destructable {
       ((ReloadableResourceManager)Minecraft.getInstance().getResourceManager()).registerReloadListener(this.resourceReloadListener);
       this.memoryManager = memoryManager;
       memoryManager.allocate(PBlock.BYTE_SIZE);
-      PBlock.numAllocated = 0;
    }
 
    public void freeUnused() {
@@ -170,7 +169,7 @@ public class BlockRegistry implements Destructable {
             }
          } else {
             block.changeTimesUsed(1);
-            if (PBlock.numAllocated >= 8191) {
+            if (PBlock.numAllocated.get() >= 8191) {
                this.freeUnused();
             }
 
@@ -276,10 +275,14 @@ public class BlockRegistry implements Destructable {
    @Override
    public void free() {
       this.active = false;
-      this.blockSchematicCache.clear();
-      PBlock.numAllocated = 0;
       ((ReloadableResourceManagerAccessor)Minecraft.getInstance().getResourceManager()).getListeners().remove(this.resourceReloadListener);
       this.memoryManager.free();
+      for (PBlock block : this.blockSchematicCache.values()) {
+         synchronized (block) {
+            block.free(this.memoryManager);
+         }
+      }
+      this.blockSchematicCache.clear();
    }
 
    public Map<BlockState, PBlock> getBlockSchematicCache() {
