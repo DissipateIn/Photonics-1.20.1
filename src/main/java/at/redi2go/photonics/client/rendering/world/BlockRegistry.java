@@ -13,8 +13,12 @@ import at.redi2go.photonics.client.rendering.world.buffer.MemoryManager;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.UnmodifiableIterator;
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -140,11 +144,13 @@ public class BlockRegistry implements Destructable {
    private final MemoryManager memoryManager;
    private final Map<BlockState, PBlock> blockSchematicCache = new ConcurrentHashMap<>();
    private volatile boolean active = true;
+   private volatile Map<ResourceLocation, byte[]> schematicResources = Map.of();
    private final PreparableReloadListener resourceReloadListener = Compat.listener(this::reloadBlockModels);
 
    public BlockRegistry(MemoryManager memoryManager) {
-      ((ReloadableResourceManager)Minecraft.getInstance().getResourceManager()).registerReloadListener(this.resourceReloadListener);
       this.memoryManager = memoryManager;
+      this.captureSchematicResources(Minecraft.getInstance().getResourceManager());
+      ((ReloadableResourceManager)Minecraft.getInstance().getResourceManager()).registerReloadListener(this.resourceReloadListener);
       memoryManager.allocate(PBlock.BYTE_SIZE);
    }
 
@@ -207,7 +213,7 @@ public class BlockRegistry implements Destructable {
                Raytracer.INSTANCE.getWorldRegistry().getLightRegistry().registerBlockState(blockState, newBlock);
                this.blockSchematicCache.put(blockState, newBlock);
             }
-            Schematic schematic = loadSchematicFromDisk(blockState, false);
+            Schematic schematic = loadSchematicFromDisk(blockState, false, this.schematicResources);
             if (schematic == null) {
                BlockBuilder.streamBlockBuild(blockState, newBlock, this);
             } else {
@@ -220,11 +226,12 @@ public class BlockRegistry implements Destructable {
       }
    }
 
-   public void reloadBlockModels() {
+   public void reloadBlockModels(ResourceManager resourceManager) {
+      this.captureSchematicResources(resourceManager);
       this.queueBuildJob(
             () -> {
                for (Entry<BlockState, PBlock> entry : this.blockSchematicCache.entrySet()) {
-                  Schematic schematic = loadSchematicFromDisk(entry.getKey(), false);
+                  Schematic schematic = loadSchematicFromDisk(entry.getKey(), false, this.schematicResources);
                   if (schematic == null) {
                      BlockBuilder.streamBlockBuild(entry.getKey(), entry.getValue(), this);
                   } else {
@@ -289,40 +296,57 @@ public class BlockRegistry implements Destructable {
       return this.blockSchematicCache;
    }
 
-   private static Schematic loadSchematicFromDisk(BlockState blockState, boolean aliased) {
-      ResourceProvider resourceFactory = Minecraft.getInstance().getResourceManager();
+   private void captureSchematicResources(ResourceManager resourceManager) {
+      Map<ResourceLocation, byte[]> captured = new HashMap<>();
+      for (Entry<ResourceLocation, Resource> entry : resourceManager.listResources(
+         "schematics", id -> id.getPath().endsWith(".alias") || id.getPath().endsWith(".vox")
+      ).entrySet()) {
+         try (InputStream input = entry.getValue().open()) {
+            captured.put(entry.getKey(), IOUtils.toByteArray(input));
+         } catch (IOException exception) {
+            // Keep other valid schematic resources available if one pack entry is unreadable.
+         }
+      }
+      this.schematicResources = Collections.unmodifiableMap(captured);
+   }
+
+   private static Schematic loadSchematicFromDisk(
+      BlockState blockState, boolean aliased, Map<ResourceLocation, byte[]> resources
+   ) {
+      if (blockState == null) {
+         return null;
+      }
+
       if (!aliased) {
-         try {
-            Optional<Resource> resource = resourceFactory.getResource(
-               new ResourceLocation("schematics/" + encodeBlockState(blockState) + ".alias")
-            );
-            if (resource.isPresent()) {
-               List<String> lines = IOUtils.readLines(resource.get().open(), Charset.defaultCharset());
+         byte[] aliasData = resources.get(new ResourceLocation("schematics/" + encodeBlockState(blockState) + ".alias"));
+         if (aliasData != null) {
+            try {
+               List<String> lines = IOUtils.readLines(new ByteArrayInputStream(aliasData), Charset.defaultCharset());
                if (lines.size() >= 2) {
                   BlockState baseBlockState = decodeBlockState(lines.get(0));
                   Consumer<Vector3f> transformation = decodeTransformation(lines.get(1));
-                  Schematic schematic = loadSchematicFromDisk(baseBlockState, true);
-                  if (baseBlockState != null && schematic != null) {
+                  Schematic schematic = loadSchematicFromDisk(baseBlockState, true, resources);
+                  if (schematic != null) {
                      schematic = schematic.transform(transformation);
                      if (schematic != null) {
                         return schematic;
                      }
                   }
                }
+            } catch (IOException exception) {
             }
-         } catch (IOException var9) {
          }
       }
 
-      try {
-         Optional<Resource> resource = resourceFactory.getResource(new ResourceLocation("schematics/" + encodeBlockState(blockState) + ".vox"));
-         if (resource.isPresent()) {
-            Schematic schematic = VoxReader.readToSchematic(resource.get().open());
+      byte[] schematicData = resources.get(new ResourceLocation("schematics/" + encodeBlockState(blockState) + ".vox"));
+      if (schematicData != null) {
+         try {
+            Schematic schematic = VoxReader.readToSchematic(new ByteArrayInputStream(schematicData));
             if (schematic.getWidth() == 16 && schematic.getHeight() == 16 && schematic.getDepth() == 16) {
                return schematic;
             }
+         } catch (IOException exception) {
          }
-      } catch (IOException var8) {
       }
 
       return null;
