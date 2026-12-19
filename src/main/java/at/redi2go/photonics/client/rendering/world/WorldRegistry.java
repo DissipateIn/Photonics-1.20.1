@@ -321,6 +321,15 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       this.worldCompilerThread.free();
       this.buildQueue.clear();
       this.glQueue.clear();
+
+      // Release per-chunk allocations and block usage references before the
+      // shared backing memory manager and block registry are disposed.
+      for (PChunk chunk : this.chunks.values()) {
+         chunk.free(this.cbMemoryManager);
+         chunk.freeBlocks();
+      }
+      this.chunks.clear();
+
       this.lightRegistry.free();
       this.blockRegistry.free();
       this.cbMemoryManager.free();
