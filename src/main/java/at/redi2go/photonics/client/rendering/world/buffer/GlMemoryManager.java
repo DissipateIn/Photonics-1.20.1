@@ -92,9 +92,9 @@ public class GlMemoryManager implements MemoryManager {
 
    /**
     * Copies owner data without holding the manager monitor, then submits those
-    * immutable copies on the calling (render) thread. In particular, this method
-    * never acquires an owner monitor while holding the manager monitor: owner
-    * updates may safely queue work while holding their own monitor.
+    * immutable copies on the calling (render) thread. This method never acquires
+    * an owner monitor while it holds the manager monitor, so owner updates can
+    * safely queue work while holding their own monitor.
     */
    @Override
    public boolean upload() {
@@ -154,10 +154,13 @@ public class GlMemoryManager implements MemoryManager {
          }
       }
 
-      // Callbacks run after releasing the manager monitor to preserve lock order.
+      // Preserve the owner-side callback lock without nesting it under the manager lock.
       for (int i = 0; i < snapshots.size(); i++) {
          if (uploaded[i]) {
-            snapshots.get(i).owner.afterUpload();
+            MemoryOwner owner = snapshots.get(i).owner;
+            synchronized (owner) {
+               owner.afterUpload();
+            }
          }
       }
 
