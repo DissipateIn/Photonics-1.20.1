@@ -83,6 +83,8 @@ public class LightRegistry implements Destructable {
    private LightInstance[] tracedLights = new LightInstance[0];
    private final Map<Vector3f, TracedLightPosition> tracedLightPositions = new ConcurrentHashMap<>();
    private final ConcurrentLinkedQueue<BlockLoadPosition> pendingBlockLoads = new ConcurrentLinkedQueue<>();
+   private final java.util.Set<BlockLoadPosition> queuedBlockLoads = ConcurrentHashMap.newKeySet();
+   private static final int MAX_BLOCK_LOADS_PER_FRAME = 1024;
    private volatile boolean disposed = false;
    private final PhotonicsConfig.Observer<LightList> lightListObserver;
    private LightList lightList = new LightList();
@@ -456,7 +458,10 @@ public class LightRegistry implements Destructable {
     */
    public void onBlockLoad(Vector3f position) {
       if (!this.disposed) {
-         this.pendingBlockLoads.add(new BlockLoadPosition((int)position.x, (int)position.y, (int)position.z));
+         BlockLoadPosition blockPosition = new BlockLoadPosition((int)position.x, (int)position.y, (int)position.z);
+         if (this.queuedBlockLoads.add(blockPosition)) {
+            this.pendingBlockLoads.add(blockPosition);
+         }
       }
    }
 
@@ -472,10 +477,14 @@ public class LightRegistry implements Destructable {
       try {
          if (this.disposed) {
             this.pendingBlockLoads.clear();
+            this.queuedBlockLoads.clear();
             return;
          }
          BlockLoadPosition position;
-         while ((position = this.pendingBlockLoads.poll()) != null) {
+         int processed = 0;
+         while (processed < MAX_BLOCK_LOADS_PER_FRAME && (position = this.pendingBlockLoads.poll()) != null) {
+            this.queuedBlockLoads.remove(position);
+            processed++;
             BlockPos blockPos = new BlockPos(position.x(), position.y(), position.z());
             BlockState blockState = level.getBlockState(blockPos);
             int blockId = IrisUtil.getBlockId(blockState);
@@ -550,6 +559,7 @@ public class LightRegistry implements Destructable {
       try {
          this.disposed = true;
          this.pendingBlockLoads.clear();
+         this.queuedBlockLoads.clear();
          this.lightsMemoryManager.free();
          this.lightMappingMemoryManager.free();
          if (this.registryMemoryManager != null) {
