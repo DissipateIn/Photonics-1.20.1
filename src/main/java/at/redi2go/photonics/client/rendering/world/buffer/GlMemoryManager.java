@@ -207,25 +207,27 @@ public class GlMemoryManager implements MemoryManager {
 
       @Override
       public MemoryRegion allocate(int byteSize) {
-         GlMemoryManager.this.ensureOpen();
-         Iterator<MemoryRegion> memoryIterator = this.unusedBuffers.iterator();
+         synchronized (GlMemoryManager.this) {
+            GlMemoryManager.this.ensureOpen();
+            Iterator<MemoryRegion> memoryIterator = this.unusedBuffers.iterator();
 
-         while (memoryIterator.hasNext()) {
-            MemoryRegion region = memoryIterator.next();
-            if (region.end - region.begin == byteSize) {
-               memoryIterator.remove();
-               region.allocated = true;
-               return region;
+            while (memoryIterator.hasNext()) {
+               MemoryRegion region = memoryIterator.next();
+               if (region.end - region.begin == byteSize) {
+                  memoryIterator.remove();
+                  region.allocated = true;
+                  return region;
+               }
             }
-         }
 
-         int begin = this.index;
-         int end = this.index + byteSize;
-         if (end > this.memory.end) {
-            throw new OutOfMemoryError("Could not allocate " + byteSize + " bytes");
-         } else {
-            this.index += byteSize;
-            return new MemoryRegion(GlMemoryManager.this.buffer.slice(begin, end - begin).order(GlMemoryManager.this.buffer.order()), begin, end);
+            int begin = this.index;
+            int end = this.index + byteSize;
+            if (end > this.memory.end) {
+               throw new OutOfMemoryError("Could not allocate " + byteSize + " bytes");
+            } else {
+               this.index += byteSize;
+               return new MemoryRegion(GlMemoryManager.this.buffer.slice(begin, end - begin).order(GlMemoryManager.this.buffer.order()), begin, end);
+            }
          }
       }
 
@@ -246,9 +248,11 @@ public class GlMemoryManager implements MemoryManager {
 
       @Override
       public void free(MemoryRegion memoryRegion) {
-         if (GlMemoryManager.this.isOpen()) {
-            memoryRegion.allocated = false;
-            this.unusedBuffers.add(memoryRegion);
+         synchronized (GlMemoryManager.this) {
+            if (GlMemoryManager.this.isOpen()) {
+               memoryRegion.allocated = false;
+               this.unusedBuffers.add(memoryRegion);
+            }
          }
       }
 
