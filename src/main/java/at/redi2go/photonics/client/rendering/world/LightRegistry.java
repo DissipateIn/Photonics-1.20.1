@@ -199,14 +199,28 @@ public class LightRegistry implements Destructable {
                   short[] swap = this.lightRegionsPrev;
                   this.lightRegionsPrev = this.lightRegions;
                   this.lightRegions = swap;
-                  MultiThreader.runAndWait(this.nodeCount, x -> {
+                  // Query chunk/world state before dispatching workers. The predicate
+                  // is backed by Minecraft's Level and chunk-section APIs, which
+                  // must not be queried concurrently from arbitrary worker threads.
+                  List<List<LightNodePos>> nodesByX = new ArrayList<>(this.nodeCount);
+                  for (int x = 0; x < this.nodeCount; x++) {
+                     List<LightNodePos> nodes = new ArrayList<>(this.nodeCount * this.nodeCount);
                      for (int y = 0; y < this.nodeCount; y++) {
                         for (int z = 0; z < this.nodeCount; z++) {
                            LightNodePos lightNodePos = new LightNodePos(x, y, z);
                            if (!this.chunkEmptyPredicate.test(lightNodePos.toBlockPos(this.nodeSize, blockOffset).toChunkPos())) {
-                              this.compileAndStoreNode(lightNodePos, previousOffset);
+                              nodes.add(lightNodePos);
                            }
                         }
+                     }
+                     nodesByX.add(nodes);
+                  }
+
+                  // Node compilation is CPU/buffer work only. Each x-slice owns
+                  // disjoint registry-buffer and light-region records.
+                  MultiThreader.runAndWait(this.nodeCount, x -> {
+                     for (LightNodePos lightNodePos : nodesByX.get(x)) {
+                        this.compileAndStoreNode(lightNodePos, previousOffset);
                      }
                   });
                   this.registryMemoryManager.queueUpload(this.registryMemory);
@@ -255,10 +269,10 @@ public class LightRegistry implements Destructable {
       int curIndex = this.toLightIndex(pos);
       LightNodePos prevLightPos = blockPos.toLightPos(this.nodeSize, previousOffset);
       int prevIndex = this.toLightIndex(prevLightPos);
-      if (prevIndex >= 0 && prevIndex <= this.lightRegions.length) {
+      if (prevIndex >= 0 && prevIndex < this.lightRegionsPrev.length) {
          short count = this.lightRegionsPrev[prevIndex];
-         if ((count & -32768) != 0) {
-            int length = count & 32767;
+         int length = count & 32767;
+         if ((count & -32768) != 0 && prevIndex + length < this.lightRegionsPrev.length) {
             buffer.put(curIndex, length);
             this.lightRegions[curIndex] = count;
 
