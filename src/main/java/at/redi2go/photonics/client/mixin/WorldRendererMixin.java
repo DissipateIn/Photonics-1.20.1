@@ -34,6 +34,26 @@ public abstract class WorldRendererMixin {
 
    @Inject(
       method = {"renderLevel"},
+      at = {@At("HEAD")}
+   )
+   public void photonics$captureWorldSnapshot(
+      PoseStack poseStack,
+      float partialTick,
+      long finishNanoTime,
+      boolean renderBlockOutline,
+      Camera camera,
+      GameRenderer gameRenderer,
+      LightTexture lightTexture,
+      Matrix4f projectionMatrix,
+      CallbackInfo ci
+   ) {
+      if (!Raytracer.isDisabled()) {
+         Raytracer.INSTANCE.getRenderDispatcher().captureWorldSnapshot();
+      }
+   }
+
+   @Inject(
+      method = {"renderLevel"},
       at = {@At(
          value = "INVOKE",
          target = "Lnet/minecraft/client/renderer/LevelRenderer;renderChunkLayer(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V",
