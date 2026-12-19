@@ -246,7 +246,7 @@ public class BlockRegistry implements Destructable {
                for (Entry<BlockState, PBlock> entry : this.blockSchematicCache.entrySet()) {
                   Schematic schematic = loadSchematicFromDisk(entry.getKey(), false);
                   if (schematic == null) {
-                     BlockBuilder.streamBlockBuild(entry.getKey(), entry.getValue());
+                     BlockBuilder.streamBlockBuild(entry.getKey(), entry.getValue(), this);
                   } else {
                      schematic.initialize();
                      schematic.optimizeThreaded()
