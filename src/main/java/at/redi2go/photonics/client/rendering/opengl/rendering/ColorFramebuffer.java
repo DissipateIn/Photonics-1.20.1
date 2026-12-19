@@ -5,6 +5,7 @@ import at.redi2go.photonics.client.rendering.opengl.GL;
 import at.redi2go.photonics.client.rendering.opengl.objects.TextureObject;
 import at.redi2go.photonics.client.rendering.util.BufferUtils;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,6 +46,7 @@ public class ColorFramebuffer extends GlFramebuffer {
    }
 
    public void createAttachment(String name, String internalFormat, boolean interpolate) {
+      RenderSystem.assertOnRenderThread();
       this.attachmentNames.add(name);
       this.readAttachment.put(name, new ColorFramebuffer.FramebufferAttachment(this, this.width, this.height, internalFormat, interpolate));
       this.writeAttachment.put(name, new ColorFramebuffer.FramebufferAttachment(this, this.width, this.height, internalFormat, interpolate));
@@ -52,6 +54,7 @@ public class ColorFramebuffer extends GlFramebuffer {
    }
 
    public void bind() {
+      RenderSystem.assertOnRenderThread();
       this.updatePerFrame();
       GL30.glBindFramebuffer(36160, this.getId());
       if (this.viewportSide != -1) {
@@ -87,6 +90,7 @@ public class ColorFramebuffer extends GlFramebuffer {
    }
 
    public void unbind() {
+      RenderSystem.assertOnRenderThread();
       Compat.bindFb(Minecraft.getInstance().getMainRenderTarget());
       int width = Minecraft.getInstance().getWindow().getWidth();
       int height = Minecraft.getInstance().getWindow().getHeight();
@@ -125,6 +129,7 @@ public class ColorFramebuffer extends GlFramebuffer {
    }
 
    public void updatePerFrame() {
+      RenderSystem.assertOnRenderThread();
       int counter = SystemTimeUniforms.COUNTER.getAsInt();
       if (counter != this.lastFrameUpdate) {
          this.lastFrameUpdate = counter;
@@ -158,6 +163,7 @@ public class ColorFramebuffer extends GlFramebuffer {
    }
 
    protected void destroyInternal() {
+      RenderSystem.assertOnRenderThread();
       super.destroyInternal();
 
       for (ColorFramebuffer.FramebufferAttachment attachment : this.readAttachment.values()) {
@@ -219,6 +225,7 @@ public class ColorFramebuffer extends GlFramebuffer {
       }
 
       private void init(int width, int height) {
+         RenderSystem.assertOnRenderThread();
          if (width > 0 && height > 0) {
             this.dimensions[0] = width;
             this.dimensions[1] = height;
@@ -257,6 +264,7 @@ public class ColorFramebuffer extends GlFramebuffer {
 
       @Override
       public void free() {
+         RenderSystem.assertOnRenderThread();
          GL11.glDeleteTextures(this.textureId);
       }
    }
