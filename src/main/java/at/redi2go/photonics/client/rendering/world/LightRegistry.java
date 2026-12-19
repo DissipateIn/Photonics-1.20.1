@@ -178,42 +178,46 @@ public class LightRegistry implements Destructable {
          ClientLevel level = MinecraftAccessor.getLevel();
          if (level != null) {
             this.building = true;
-            this.offset = blockOffset;
-            this.lock.writeLock().lock();
-
-            LightInstance[] lights;
             try {
-               if (++this.compileCount % 10 == 0) {
-                  this.compileCount = 0;
-                  lights = this.toLightInstanceArrayClearUnloaded(level);
-               } else {
-                  lights = this.toLightInstanceArray();
-               }
-            } finally {
-               this.lock.writeLock().unlock();
-            }
+               this.offset = blockOffset;
+               this.lock.writeLock().lock();
 
-            this.createTracedLights(lights, previousOffset);
-            if (this.lightBinningEnabled) {
-               short[] swap = this.lightRegionsPrev;
-               this.lightRegionsPrev = this.lightRegions;
-               this.lightRegions = swap;
-               MultiThreader.runAndWait(this.nodeCount, x -> {
-                  for (int y = 0; y < this.nodeCount; y++) {
-                     for (int z = 0; z < this.nodeCount; z++) {
-                        LightNodePos lightNodePos = new LightNodePos(x, y, z);
-                        if (!this.chunkEmptyPredicate.test(lightNodePos.toBlockPos(this.nodeSize, blockOffset).toChunkPos())) {
-                           this.compileAndStoreNode(lightNodePos, previousOffset);
+               LightInstance[] lights;
+               try {
+                  if (++this.compileCount % 10 == 0) {
+                     this.compileCount = 0;
+                     lights = this.toLightInstanceArrayClearUnloaded(level);
+                  } else {
+                     lights = this.toLightInstanceArray();
+                  }
+               } finally {
+                  this.lock.writeLock().unlock();
+               }
+
+               this.createTracedLights(lights, previousOffset);
+               if (this.lightBinningEnabled) {
+                  short[] swap = this.lightRegionsPrev;
+                  this.lightRegionsPrev = this.lightRegions;
+                  this.lightRegions = swap;
+                  MultiThreader.runAndWait(this.nodeCount, x -> {
+                     for (int y = 0; y < this.nodeCount; y++) {
+                        for (int z = 0; z < this.nodeCount; z++) {
+                           LightNodePos lightNodePos = new LightNodePos(x, y, z);
+                           if (!this.chunkEmptyPredicate.test(lightNodePos.toBlockPos(this.nodeSize, blockOffset).toChunkPos())) {
+                              this.compileAndStoreNode(lightNodePos, previousOffset);
+                           }
                         }
                      }
-                  }
-               });
-               this.registryMemoryManager.queueUpload(this.registryMemory);
-            }
+                  });
+                  this.registryMemoryManager.queueUpload(this.registryMemory);
+               }
 
-            this.storeLights();
-            this.lightsMemoryManager.queueUpload(this.lightsMemory);
-            this.building = false;
+               this.storeLights();
+               this.lightsMemoryManager.queueUpload(this.lightsMemory);
+            } finally {
+               // A failed compile must not permanently block subsequent rebuilds.
+               this.building = false;
+            }
          }
       }
    }
