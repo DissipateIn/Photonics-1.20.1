@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GL43;
 
 public class GlMemoryManager implements MemoryManager {
-   private int id;
+   private volatile int id;
    private final GlTarget target;
    private final boolean staticData;
    private final String name;
