@@ -177,8 +177,8 @@ public class LightRegistry implements Destructable {
       if (this.building) {
          throw new IllegalStateException();
       } else if (!this.disposed) {
-            this.building = true;
-            try {
+         this.building = true;
+         try {
                this.offset = blockOffset;
                this.lock.writeLock().lock();
 
@@ -199,9 +199,8 @@ public class LightRegistry implements Destructable {
                   short[] swap = this.lightRegionsPrev;
                   this.lightRegionsPrev = this.lightRegions;
                   this.lightRegions = swap;
-                  // Query chunk/world state before dispatching workers. The predicate
-                  // is backed by Minecraft's Level and chunk-section APIs, which
-                  // must not be queried concurrently from arbitrary worker threads.
+                  // Query the immutable occupancy snapshot before dispatching workers.
+                  // No worker task is allowed to access the live Minecraft Level.
                   Map<PChunkPos, Boolean> emptyChunkCache = new HashMap<>();
                   List<List<LightNodePos>> nodesByX = new ArrayList<>(this.nodeCount);
                   for (int x = 0; x < this.nodeCount; x++) {
@@ -462,6 +461,9 @@ public class LightRegistry implements Destructable {
    }
 
    public void processPendingBlockLoads(net.minecraft.client.multiplayer.ClientLevel level) {
+      if (this.disposed || this.pendingBlockLoads.isEmpty()) {
+         return;
+      }
       if (!Minecraft.getInstance().isSameThread()) {
          throw new IllegalStateException("Block light registration must run on the client thread");
       }
