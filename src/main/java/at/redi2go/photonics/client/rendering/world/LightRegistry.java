@@ -87,7 +87,7 @@ public class LightRegistry implements Destructable {
    private static final int MAX_BLOCK_LOADS_PER_FRAME = 1024;
    private volatile boolean disposed = false;
    private final PhotonicsConfig.Observer<LightList> lightListObserver;
-   private LightList lightList = new LightList();
+   private volatile LightList lightList = new LightList();
    private final ReadWriteLock lock;
    private boolean building = false;
    private int compileCount = 0;
