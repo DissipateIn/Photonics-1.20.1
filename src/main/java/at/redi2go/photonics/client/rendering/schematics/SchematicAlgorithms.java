@@ -93,14 +93,12 @@ public class SchematicAlgorithms {
       }
    }
 
-   static void setup(Schematic schematic) {
-      for (int x = 0; x < schematic.width; x++) {
-         for (int y = 0; y < schematic.height; y++) {
-            for (int z = 0; z < schematic.depth; z++) {
-               int idx = Schematic.toSchematicIndex(x, y, z);
-               int id = schematic.data[idx];
-               schematic.data[idx] = id != 0 ? -id : AirEntry.toAirEntry(x, y, z, x + 1, y + 1, z + 1);
-            }
+   static void setup(Schematic schematic, int x) {
+      for (int y = 0; y < schematic.height; y++) {
+         for (int z = 0; z < schematic.depth; z++) {
+            int idx = Schematic.toSchematicIndex(x, y, z);
+            int id = schematic.data[idx];
+            schematic.data[idx] = id != 0 ? -id : AirEntry.toAirEntry(x, y, z, x + 1, y + 1, z + 1);
          }
       }
    }
@@ -129,12 +127,12 @@ public class SchematicAlgorithms {
       }
    }
 
-   static void optimize(Schematic schematic, int x) {
-      for (int y = 0; y < schematic.getHeight(); y++) {
-         for (int z = 0; z < schematic.getDepth(); z++) {
-            int airEntry1 = schematic.getUncheckedEntry(x, y, z);
-            if (!AirEntry.isData(airEntry1)) {
-               schematic.setEntry(x, y, z, mergeNeighbours(schematic, airEntry1));
+   static void optimize(Schematic target, Schematic source, int x) {
+      for (int y = 0; y < source.getHeight(); y++) {
+         for (int z = 0; z < source.getDepth(); z++) {
+            int airEntry = source.getUncheckedEntry(x, y, z);
+            if (!AirEntry.isData(airEntry)) {
+               target.setEntry(x, y, z, mergeNeighbours(source, airEntry));
             }
          }
       }
