@@ -276,7 +276,6 @@ public class BlockRegistry implements Destructable {
    public void free() {
       this.active = false;
       this.blockSchematicCache.clear();
-      PBlock.numAllocated = 0;
       ((ReloadableResourceManagerAccessor)Minecraft.getInstance().getResourceManager()).getListeners().remove(this.resourceReloadListener);
       this.memoryManager.free();
    }
