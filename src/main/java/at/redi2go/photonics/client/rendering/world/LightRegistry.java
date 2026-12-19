@@ -8,7 +8,6 @@ import at.redi2go.photonics.client.config.lights.BlockLightInfo;
 import at.redi2go.photonics.client.config.lights.LightList;
 import at.redi2go.photonics.client.config.lights.LightsProvider;
 import at.redi2go.photonics.client.mixin.ShaderPackAccessor;
-import at.redi2go.photonics.client.rendering.MinecraftAccessor;
 import at.redi2go.photonics.client.rendering.opengl.objects.Destructable;
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.util.IrisUtil;
@@ -35,6 +34,7 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -43,7 +43,6 @@ import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.shaderpack.include.AbsolutePackPath;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.Level;
@@ -83,6 +82,8 @@ public class LightRegistry implements Destructable {
    private int lightCount = 0;
    private LightInstance[] tracedLights = new LightInstance[0];
    private final Map<Vector3f, TracedLightPosition> tracedLightPositions = new ConcurrentHashMap<>();
+   private final ConcurrentLinkedQueue<BlockLoadPosition> pendingBlockLoads = new ConcurrentLinkedQueue<>();
+   private volatile boolean disposed = false;
    private final PhotonicsConfig.Observer<LightList> lightListObserver;
    private LightList lightList = new LightList();
    private final ReadWriteLock lock;
@@ -175,9 +176,7 @@ public class LightRegistry implements Destructable {
    public void compileRegistry(PBlockPos blockOffset, PBlockPos previousOffset) {
       if (this.building) {
          throw new IllegalStateException();
-      } else {
-         ClientLevel level = MinecraftAccessor.getLevel();
-         if (level != null) {
+      } else if (!this.disposed) {
             this.building = true;
             try {
                this.offset = blockOffset;
@@ -187,7 +186,7 @@ public class LightRegistry implements Destructable {
                try {
                   if (++this.compileCount % 10 == 0) {
                      this.compileCount = 0;
-                     lights = this.toLightInstanceArrayClearUnloaded(level);
+                     lights = this.toLightInstanceArrayClearUnloaded();
                   } else {
                      lights = this.toLightInstanceArray();
                   }
@@ -236,7 +235,6 @@ public class LightRegistry implements Destructable {
                // A failed compile must not permanently block subsequent rebuilds.
                this.building = false;
             }
-         }
       }
    }
 
@@ -347,7 +345,7 @@ public class LightRegistry implements Destructable {
 
    private void createTracedLights(LightInstance[] lights, PBlockPos previousOffset) {
       if (lights.length > this.maxLights) {
-         Vector3f cameraPosition = WorldRegistry.toVec3f(MinecraftAccessor.getCameraPosition());
+         Vector3f cameraPosition = WorldRegistry.toVec3f(Raytracer.INSTANCE.getRenderDispatcher().getCameraPosition());
          Arrays.sort(lights, Comparator.comparingDouble(l -> (double)(-l.type().luminanceFrom(l.position(), cameraPosition))));
          lights = Arrays.copyOf(lights, this.maxLights);
       }
@@ -453,20 +451,46 @@ public class LightRegistry implements Destructable {
          });
    }
 
+   /**
+    * Terrain meshing can run on Sodium worker threads. Only enqueue primitive
+    * coordinates here; all Level reads happen in processPendingBlockLoads.
+    */
    public void onBlockLoad(Vector3f position) {
-      ClientLevel level = MinecraftAccessor.getLevel();
-      if (level != null) {
-         BlockPos blockPos = new BlockPos((int)position.x, (int)position.y, (int)position.z);
-         BlockState blockState = level.getBlockState(blockPos);
-         int blockId = IrisUtil.getBlockId(blockState);
-         BlockLightInfo lightInfo = this.lightList.get(blockState);
-         Vector3f lightPos = new Vector3f(position).add(0.5F, 0.5F, 0.5F);
-         if (lightInfo != null && lightInfo.isTraced() && !shouldCull(level, blockPos)) {
-            this.tracedLightPositions.put(lightPos, new TracedLightPosition(blockId, lightInfo));
-         } else {
-            this.tracedLightPositions.remove(lightPos);
-         }
+      if (!this.disposed) {
+         this.pendingBlockLoads.add(new BlockLoadPosition((int)position.x, (int)position.y, (int)position.z));
       }
+   }
+
+   public void processPendingBlockLoads(net.minecraft.client.multiplayer.ClientLevel level) {
+      if (!Minecraft.getInstance().isSameThread()) {
+         throw new IllegalStateException("Block light registration must run on the client thread");
+      }
+      Lock writeLock = this.lock.writeLock();
+      writeLock.lock();
+      try {
+         if (this.disposed) {
+            this.pendingBlockLoads.clear();
+            return;
+         }
+         BlockLoadPosition position;
+         while ((position = this.pendingBlockLoads.poll()) != null) {
+            BlockPos blockPos = new BlockPos(position.x(), position.y(), position.z());
+            BlockState blockState = level.getBlockState(blockPos);
+            int blockId = IrisUtil.getBlockId(blockState);
+            BlockLightInfo lightInfo = this.lightList.get(blockState);
+            Vector3f lightPos = new Vector3f((float)position.x(), (float)position.y(), (float)position.z()).add(0.5F, 0.5F, 0.5F);
+            if (lightInfo != null && lightInfo.isTraced() && !shouldCull(level, blockPos)) {
+               this.tracedLightPositions.put(lightPos, new TracedLightPosition(blockId, lightInfo));
+            } else {
+               this.tracedLightPositions.remove(lightPos);
+            }
+         }
+      } finally {
+         writeLock.unlock();
+      }
+   }
+
+   private record BlockLoadPosition(int x, int y, int z) {
    }
 
    public boolean isLightBinningEnabled() {
@@ -497,7 +521,7 @@ public class LightRegistry implements Destructable {
       return lights;
    }
 
-   private LightInstance[] toLightInstanceArrayClearUnloaded(ClientLevel level) {
+   private LightInstance[] toLightInstanceArrayClearUnloaded() {
       List<LightInstance> lights = new ArrayList<>(this.tracedLightPositions.size());
       Iterator<Entry<Vector3f, TracedLightPosition>> itr = this.tracedLightPositions.entrySet().iterator();
 
@@ -507,7 +531,7 @@ public class LightRegistry implements Destructable {
          TracedLightPosition tracedPos = e.getValue();
          BlockLightInfo light = tracedPos.lightInfo();
          BlockPos blockPos = new BlockPos((int)pos.x, (int)pos.y, (int)pos.z);
-         if (!level.isLoaded(blockPos)) {
+         if (this.chunkEmptyPredicate.test(new PBlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ()).toChunkPos())) {
             itr.remove();
          } else {
             lights.add(new LightInstance(tracedPos.blockId(), pos, light));
@@ -522,6 +546,8 @@ public class LightRegistry implements Destructable {
       Lock writeLock = this.lock.writeLock();
       writeLock.lock();
       try {
+         this.disposed = true;
+         this.pendingBlockLoads.clear();
          this.lightsMemoryManager.free();
          this.lightMappingMemoryManager.free();
          if (this.registryMemoryManager != null) {
