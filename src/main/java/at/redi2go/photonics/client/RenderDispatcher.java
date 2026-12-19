@@ -106,6 +106,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
       }
 
       Vec3 cameraPosition = cameraEntity.position();
+      Vector3d worldCameraPosition = MinecraftAccessor.getCameraPosition();
       int renderRadius = MC_INSTANCE.options.renderDistance().get() + 1;
       long gameTime = level.getGameTime();
       WorldSnapshot previous = this.worldSnapshot;
@@ -117,7 +118,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
          && previous.gameTime() == gameTime && previous.renderRadius() == renderRadius) {
          this.worldSnapshot = new WorldSnapshot(
             level, gameTime, renderRadius, previous.inboundNonEmptyChunks(), previous.nonEmptyChunks(),
-            cameraPosition.x, cameraPosition.y, cameraPosition.z
+            worldCameraPosition.x, worldCameraPosition.y, worldCameraPosition.z
          );
          return;
       }
@@ -172,7 +173,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
 
       this.worldSnapshot = new WorldSnapshot(
          level, gameTime, renderRadius, Set.copyOf(inboundNonEmptyChunks), Set.copyOf(nonEmptyChunks),
-         cameraPosition.x, cameraPosition.y, cameraPosition.z
+         worldCameraPosition.x, worldCameraPosition.y, worldCameraPosition.z
       );
    }
 
