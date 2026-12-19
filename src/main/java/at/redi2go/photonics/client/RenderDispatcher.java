@@ -39,12 +39,13 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -60,6 +61,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
    private final float enchantmentGlintRadius;
    private final RenderDispatcher.HandheldLightCache mainHand = new RenderDispatcher.HandheldLightCache();
    private final RenderDispatcher.HandheldLightCache offHand = new RenderDispatcher.HandheldLightCache();
+   private volatile WorldSnapshot worldSnapshot;
 
    public RenderDispatcher(float renderScale, PhotonicsProperties properties) {
       this.gi = IntStream.range(0, 5).mapToObj(i -> new AtomicIntegerImage(() -> {
@@ -87,41 +89,130 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
    public void onChunkLoad() {
    }
 
-   @Override
-   public Set<PChunkPos> getInboundChunks() {
-      Set<PChunkPos> chunks = new HashSet<>();
-      Entity cameraEntity = Minecraft.getInstance().getCameraEntity();
-      if (cameraEntity == null) {
-         return Set.of();
-      } else {
-         Vec3 chunkPos = cameraEntity.position().multiply(0.0625, 0.0625, 0.0625);
-         int renderRadius = (Integer)Minecraft.getInstance().options.renderDistance().get() + 1;
+   /**
+    * Captures all Minecraft-owned world inputs used by the background world
+    * compiler. This method must be called from the client thread.
+    */
+   public void captureWorldSnapshot() {
+      if (!MC_INSTANCE.isSameThread()) {
+         throw new IllegalStateException("World snapshots must be captured on the client thread");
+      }
 
-         for (int x = -renderRadius; x < renderRadius; x++) {
-            for (int y = -renderRadius; y < renderRadius; y++) {
-               for (int z = -renderRadius; z < renderRadius; z++) {
-                  PChunkPos worldChunkPos = new PChunkPos((int)(chunkPos.x + (double)x), (int)(chunkPos.y + (double)y), (int)(chunkPos.z + (double)z));
-                  chunks.add(worldChunkPos);
+      net.minecraft.client.multiplayer.ClientLevel level = MC_INSTANCE.level;
+      Entity cameraEntity = MC_INSTANCE.getCameraEntity();
+      if (level == null || cameraEntity == null) {
+         this.worldSnapshot = null;
+         return;
+      }
+
+      Vec3 cameraPosition = cameraEntity.position();
+      Vector3d worldCameraPosition = MinecraftAccessor.getCameraPosition();
+      int renderRadius = MC_INSTANCE.options.renderDistance().get() + 1;
+      long gameTime = level.getGameTime();
+      WorldSnapshot previous = this.worldSnapshot;
+
+      // Chunk occupancy changes on game ticks, not every rendered frame.
+      // Reuse the immutable occupancy set between ticks while refreshing the
+      // interpolated camera position on every frame.
+      if (previous != null && previous.level() == level
+         && previous.gameTime() == gameTime && previous.renderRadius() == renderRadius) {
+         this.worldSnapshot = new WorldSnapshot(
+            level, gameTime, renderRadius, previous.inboundNonEmptyChunks(), previous.nonEmptyChunks(),
+            worldCameraPosition.x, worldCameraPosition.y, worldCameraPosition.z
+         );
+         return;
+      }
+
+      Vec3 cameraChunkPosition = cameraPosition.multiply(0.0625, 0.0625, 0.0625);
+      int snapshotRadius = Math.max(renderRadius, 16);
+      Set<PChunkPos> inboundNonEmptyChunks = new HashSet<>();
+      Set<PChunkPos> nonEmptyChunks = new HashSet<>();
+      Map<Long, LevelChunk> loadedChunks = new HashMap<>();
+
+      for (int x = -snapshotRadius; x < snapshotRadius; x++) {
+         for (int y = -snapshotRadius; y < snapshotRadius; y++) {
+            for (int z = -snapshotRadius; z < snapshotRadius; z++) {
+               PChunkPos chunkPos = new PChunkPos(
+                  (int)(cameraChunkPosition.x + (double)x),
+                  (int)(cameraChunkPosition.y + (double)y),
+                  (int)(cameraChunkPosition.z + (double)z)
+               );
+
+               int sectionY = 16 * chunkPos.y;
+               if (level.isOutsideBuildHeight(sectionY)) {
+                  continue;
+               }
+
+               long chunkKey = ((long)chunkPos.x << 32) ^ (chunkPos.z & 0xffffffffL);
+               LevelChunk chunk;
+               if (loadedChunks.containsKey(chunkKey)) {
+                  chunk = loadedChunks.get(chunkKey);
+               } else {
+                  // Never request chunk creation here: the snapshot only
+                  // describes chunks already available to the client.
+                  chunk = level.getChunkSource().getChunk(chunkPos.x, chunkPos.z, false);
+                  loadedChunks.put(chunkKey, chunk);
+               }
+
+               if (chunk != null) {
+                  LevelChunkSection[] sections = chunk.getSections();
+                  int sectionIndex = chunkPos.y - level.getMinBuildHeight() / 16;
+                  if (sectionIndex >= 0 && sectionIndex < sections.length
+                     && sections[sectionIndex] != null && !sections[sectionIndex].hasOnlyAir()) {
+                     nonEmptyChunks.add(chunkPos);
+                     if (x >= -renderRadius && x < renderRadius
+                        && y >= -renderRadius && y < renderRadius
+                        && z >= -renderRadius && z < renderRadius) {
+                        inboundNonEmptyChunks.add(chunkPos);
+                     }
+                  }
                }
             }
          }
-
-         return chunks;
       }
+
+      this.worldSnapshot = new WorldSnapshot(
+         level, gameTime, renderRadius, Set.copyOf(inboundNonEmptyChunks), Set.copyOf(nonEmptyChunks),
+         worldCameraPosition.x, worldCameraPosition.y, worldCameraPosition.z
+      );
+   }
+
+   @Override
+   public Set<PChunkPos> getInboundChunks() {
+      WorldSnapshot snapshot = this.worldSnapshot;
+      if (snapshot == null) {
+         return Set.of();
+      }
+
+      Set<PChunkPos> copy = new HashSet<>(snapshot.inboundNonEmptyChunks().size());
+      for (PChunkPos pos : snapshot.inboundNonEmptyChunks()) {
+         copy.add(new PChunkPos(pos.x, pos.y, pos.z));
+      }
+      return copy;
    }
 
    @Override
    public boolean isChunkEmpty(PChunkPos pos) {
-      Level level = MC_INSTANCE.level;
-      if (level == null) {
-         return true;
-      } else if (level.isOutsideBuildHeight(16 * pos.y)) {
-         return true;
-      } else {
-         LevelChunkSection[] sections = level.getChunk(new BlockPos(16 * pos.x, 16 * pos.y, 16 * pos.z)).getSections();
-         int posY = pos.y - level.getMinBuildHeight() / 16;
-         return sections[posY] == null || sections[posY].hasOnlyAir();
-      }
+      WorldSnapshot snapshot = this.worldSnapshot;
+      return snapshot == null || !snapshot.nonEmptyChunks().contains(pos);
+   }
+
+   @Override
+   public Vector3d getCameraPosition() {
+      WorldSnapshot snapshot = this.worldSnapshot;
+      return snapshot == null ? null : new Vector3d(snapshot.cameraX(), snapshot.cameraY(), snapshot.cameraZ());
+   }
+
+   private record WorldSnapshot(
+      net.minecraft.client.multiplayer.ClientLevel level,
+      long gameTime,
+      int renderRadius,
+      Set<PChunkPos> inboundNonEmptyChunks,
+      Set<PChunkPos> nonEmptyChunks,
+      double cameraX,
+      double cameraY,
+      double cameraZ
+   ) {
    }
 
    public Matrix4f getModelViewMatrix(Vector3f cameraPosition) {
