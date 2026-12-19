@@ -106,10 +106,24 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
       }
 
       Vec3 cameraPosition = cameraEntity.position();
-      Vec3 cameraChunkPosition = cameraPosition.multiply(0.0625, 0.0625, 0.0625);
       int renderRadius = MC_INSTANCE.options.renderDistance().get() + 1;
-      Set<PChunkPos> inboundChunks = new HashSet<>();
-      Map<PChunkPos, Boolean> emptyChunks = new HashMap<>();
+      long gameTime = level.getGameTime();
+      WorldSnapshot previous = this.worldSnapshot;
+
+      // Chunk occupancy changes on game ticks, not every rendered frame.
+      // Reuse the immutable occupancy set between ticks while refreshing the
+      // interpolated camera position on every frame.
+      if (previous != null && previous.level() == level
+         && previous.gameTime() == gameTime && previous.renderRadius() == renderRadius) {
+         this.worldSnapshot = new WorldSnapshot(
+            level, gameTime, renderRadius, previous.nonEmptyChunks(),
+            cameraPosition.x, cameraPosition.y, cameraPosition.z
+         );
+         return;
+      }
+
+      Vec3 cameraChunkPosition = cameraPosition.multiply(0.0625, 0.0625, 0.0625);
+      Set<PChunkPos> nonEmptyChunks = new HashSet<>();
       Map<Long, LevelChunk> loadedChunks = new HashMap<>();
 
       for (int x = -renderRadius; x < renderRadius; x++) {
@@ -120,41 +134,38 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
                   (int)(cameraChunkPosition.y + (double)y),
                   (int)(cameraChunkPosition.z + (double)z)
                );
-               inboundChunks.add(chunkPos);
 
-               boolean empty = true;
                int sectionY = 16 * chunkPos.y;
-               if (!level.isOutsideBuildHeight(sectionY)) {
-                  long chunkKey = ((long)chunkPos.x << 32) ^ (chunkPos.z & 0xffffffffL);
-                  LevelChunk chunk;
-                  if (loadedChunks.containsKey(chunkKey)) {
-                     chunk = loadedChunks.get(chunkKey);
-                  } else {
-                     // Never request chunk creation here: the snapshot only
-                     // describes chunks already available to the client.
-                     chunk = level.getChunkSource().getChunk(chunkPos.x, chunkPos.z, false);
-                     loadedChunks.put(chunkKey, chunk);
-                  }
-
-                  if (chunk != null) {
-                     LevelChunkSection[] sections = chunk.getSections();
-                     int sectionIndex = chunkPos.y - level.getMinBuildHeight() / 16;
-                     empty = sectionIndex < 0 || sectionIndex >= sections.length
-                        || sections[sectionIndex] == null || sections[sectionIndex].hasOnlyAir();
-                  }
+               if (level.isOutsideBuildHeight(sectionY)) {
+                  continue;
                }
 
-               emptyChunks.put(chunkPos, empty);
+               long chunkKey = ((long)chunkPos.x << 32) ^ (chunkPos.z & 0xffffffffL);
+               LevelChunk chunk;
+               if (loadedChunks.containsKey(chunkKey)) {
+                  chunk = loadedChunks.get(chunkKey);
+               } else {
+                  // Never request chunk creation here: the snapshot only
+                  // describes chunks already available to the client.
+                  chunk = level.getChunkSource().getChunk(chunkPos.x, chunkPos.z, false);
+                  loadedChunks.put(chunkKey, chunk);
+               }
+
+               if (chunk != null) {
+                  LevelChunkSection[] sections = chunk.getSections();
+                  int sectionIndex = chunkPos.y - level.getMinBuildHeight() / 16;
+                  if (sectionIndex >= 0 && sectionIndex < sections.length
+                     && sections[sectionIndex] != null && !sections[sectionIndex].hasOnlyAir()) {
+                     nonEmptyChunks.add(chunkPos);
+                  }
+               }
             }
          }
       }
 
       this.worldSnapshot = new WorldSnapshot(
-         Set.copyOf(inboundChunks),
-         Map.copyOf(emptyChunks),
-         cameraPosition.x,
-         cameraPosition.y,
-         cameraPosition.z
+         level, gameTime, renderRadius, Set.copyOf(nonEmptyChunks),
+         cameraPosition.x, cameraPosition.y, cameraPosition.z
       );
    }
 
@@ -165,8 +176,8 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
          return Set.of();
       }
 
-      Set<PChunkPos> copy = new HashSet<>(snapshot.inboundChunks().size());
-      for (PChunkPos pos : snapshot.inboundChunks()) {
+      Set<PChunkPos> copy = new HashSet<>(snapshot.nonEmptyChunks().size());
+      for (PChunkPos pos : snapshot.nonEmptyChunks()) {
          copy.add(new PChunkPos(pos.x, pos.y, pos.z));
       }
       return copy;
@@ -175,7 +186,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
    @Override
    public boolean isChunkEmpty(PChunkPos pos) {
       WorldSnapshot snapshot = this.worldSnapshot;
-      return snapshot == null || snapshot.emptyChunks().getOrDefault(pos, true);
+      return snapshot == null || !snapshot.nonEmptyChunks().contains(pos);
    }
 
    @Override
@@ -185,8 +196,10 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
    }
 
    private record WorldSnapshot(
-      Set<PChunkPos> inboundChunks,
-      Map<PChunkPos, Boolean> emptyChunks,
+      net.minecraft.client.multiplayer.ClientLevel level,
+      long gameTime,
+      int renderRadius,
+      Set<PChunkPos> nonEmptyChunks,
       double cameraX,
       double cameraY,
       double cameraZ
