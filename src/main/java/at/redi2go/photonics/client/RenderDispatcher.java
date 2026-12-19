@@ -11,6 +11,7 @@ import at.redi2go.photonics.client.rendering.opengl.objects.TextureObject;
 import at.redi2go.photonics.client.rendering.opengl.rendering.IRenderDispatcher;
 import at.redi2go.photonics.client.rendering.util.IrisUtil;
 import at.redi2go.photonics.client.rendering.world.WorldRegistry;
+import at.redi2go.photonics.client.rendering.world.WorldChunkSnapshot;
 import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
 import com.mojang.blaze3d.platform.Window;
 import java.util.HashMap;
@@ -18,6 +19,9 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentMap;
 import kroppeb.stareval.function.FunctionReturn;
 import kroppeb.stareval.function.Type;
 import net.irisshaders.iris.Iris;
@@ -31,6 +35,7 @@ import net.irisshaders.iris.uniforms.custom.cached.CachedUniform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -39,7 +44,10 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
@@ -62,6 +70,14 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
    private final RenderDispatcher.HandheldLightCache mainHand = new RenderDispatcher.HandheldLightCache();
    private final RenderDispatcher.HandheldLightCache offHand = new RenderDispatcher.HandheldLightCache();
    private volatile WorldSnapshot worldSnapshot;
+   private net.minecraft.client.multiplayer.ClientLevel snapshotLevel;
+   private final ConcurrentLinkedQueue<ChunkKey> pendingChunkSnapshots = new ConcurrentLinkedQueue<>();
+   private final Set<ChunkKey> requestedChunkSnapshots = ConcurrentHashMap.newKeySet();
+   private final ConcurrentMap<ChunkKey, WorldChunkSnapshot> completedChunkSnapshots = new ConcurrentHashMap<>();
+   private static final Direction[] SNAPSHOT_FACES = {
+      Direction.WEST, Direction.EAST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH
+   };
+   private static final int CHUNK_SNAPSHOT_BUDGET_PER_FRAME = 2;
 
    public RenderDispatcher(float renderScale, PhotonicsProperties properties) {
       this.gi = IntStream.range(0, 5).mapToObj(i -> new AtomicIntegerImage(() -> {
@@ -100,7 +116,17 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
 
       net.minecraft.client.multiplayer.ClientLevel level = MC_INSTANCE.level;
       Entity cameraEntity = MC_INSTANCE.getCameraEntity();
-      if (level == null || cameraEntity == null) {
+      if (level == null) {
+         this.worldSnapshot = null;
+         this.snapshotLevel = null;
+         this.clearChunkSnapshotQueues();
+         return;
+      }
+      if (this.snapshotLevel != level) {
+         this.snapshotLevel = level;
+         this.clearChunkSnapshotQueues();
+      }
+      if (cameraEntity == null) {
          this.worldSnapshot = null;
          return;
       }
@@ -120,6 +146,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
             level, gameTime, renderRadius, previous.inboundNonEmptyChunks(), previous.nonEmptyChunks(),
             worldCameraPosition.x, worldCameraPosition.y, worldCameraPosition.z
          );
+         this.captureRequestedChunkSnapshots(level, gameTime, previous.inboundNonEmptyChunks());
          return;
       }
 
@@ -171,10 +198,107 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
          }
       }
 
+      Set<PChunkPos> immutableInboundChunks = Set.copyOf(inboundNonEmptyChunks);
       this.worldSnapshot = new WorldSnapshot(
-         level, gameTime, renderRadius, Set.copyOf(inboundNonEmptyChunks), Set.copyOf(nonEmptyChunks),
+         level, gameTime, renderRadius, immutableInboundChunks, Set.copyOf(nonEmptyChunks),
          worldCameraPosition.x, worldCameraPosition.y, worldCameraPosition.z
       );
+      this.captureRequestedChunkSnapshots(level, gameTime, immutableInboundChunks);
+   }
+
+   @Override
+   public void requestChunkSnapshot(PChunkPos chunkPos) {
+      ChunkKey key = new ChunkKey(chunkPos.x, chunkPos.y, chunkPos.z);
+      if (!this.completedChunkSnapshots.containsKey(key) && this.requestedChunkSnapshots.add(key)) {
+         this.pendingChunkSnapshots.add(key);
+      }
+   }
+
+   @Override
+   public WorldChunkSnapshot pollChunkSnapshot(PChunkPos chunkPos) {
+      return this.completedChunkSnapshots.remove(new ChunkKey(chunkPos.x, chunkPos.y, chunkPos.z));
+   }
+
+   private void captureRequestedChunkSnapshots(
+      net.minecraft.client.multiplayer.ClientLevel level,
+      long gameTime,
+      Set<PChunkPos> inboundChunks
+   ) {
+      this.completedChunkSnapshots.keySet().removeIf(key -> !inboundChunks.contains(key.toChunkPos()));
+      this.requestedChunkSnapshots.removeIf(key -> !inboundChunks.contains(key.toChunkPos()));
+
+      int captured = 0;
+      while (captured < CHUNK_SNAPSHOT_BUDGET_PER_FRAME) {
+         ChunkKey key = this.pendingChunkSnapshots.poll();
+         if (key == null) {
+            break;
+         }
+         if (!this.requestedChunkSnapshots.remove(key) || !inboundChunks.contains(key.toChunkPos())) {
+            continue;
+         }
+
+         int sectionIndex = key.y - level.getMinBuildHeight() / 16;
+         if (level.isOutsideBuildHeight(key.y * 16)) {
+            continue;
+         }
+
+         LevelChunk chunk = level.getChunkSource().getChunk(key.x, key.z, false);
+         if (chunk == null) {
+            continue;
+         }
+         LevelChunkSection[] sections = chunk.getSections();
+         if (sectionIndex < 0 || sectionIndex >= sections.length || sections[sectionIndex] == null || sections[sectionIndex].hasOnlyAir()) {
+            continue;
+         }
+
+         LevelChunkSection section = sections[sectionIndex];
+         LayerLightEventListener skyLight = level.getLightEngine().getLayerListener(LightLayer.SKY);
+         BlockState[] blockStates = new BlockState[4096];
+         int[] skyBrightness = new int[4096];
+         for (int y = 0; y < 16; y++) {
+            for (int z = 0; z < 16; z++) {
+               for (int x = 0; x < 16; x++) {
+                  int index = (y << 8) | (z << 4) | x;
+                  BlockState state = section.getBlockState(x, y, z);
+                  blockStates[index] = state;
+                  if (state.isAir()) {
+                     skyBrightness[index] = -1;
+                     continue;
+                  }
+
+                  BlockPos blockPos = new BlockPos(key.x * 16 + x, key.y * 16 + y, key.z * 16 + z);
+                  int brightness = skyLight.getLightValue(blockPos) / 2;
+                  int packedBrightness = 0;
+                  for (int face = 5; face >= 0; face--) {
+                     int neighborBrightness = skyLight.getLightValue(blockPos.relative(SNAPSHOT_FACES[face])) / 2;
+                     packedBrightness = packedBrightness << 3 | Math.max(neighborBrightness, brightness);
+                  }
+                  skyBrightness[index] = packedBrightness;
+               }
+            }
+         }
+
+         this.completedChunkSnapshots.put(
+            key, new WorldChunkSnapshot(key.x, key.y, key.z, gameTime, blockStates, skyBrightness)
+         );
+         captured++;
+      }
+
+      if (captured > 0 && Raytracer.INSTANCE != null && Raytracer.INSTANCE.getRenderDispatcher() == this) {
+         Raytracer.INSTANCE.getWorldRegistry().wakeUpWorldBuilder();
+      }
+   }
+
+   private void clearChunkSnapshotQueues() {
+      this.pendingChunkSnapshots.clear();
+      this.requestedChunkSnapshots.clear();
+      this.completedChunkSnapshots.clear();
+   }
+
+   private record ChunkKey(int x, int y, int z) {
+      private PChunkPos toChunkPos() {
+         return new PChunkPos(this.x, this.y, this.z);
+      }
    }
 
    @Override
@@ -333,6 +457,9 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
 
    @Override
    public void free() {
+      this.clearChunkSnapshotQueues();
+      this.worldSnapshot = null;
+      this.snapshotLevel = null;
       for (AtomicIntegerImage image : this.gi) {
          image.free();
       }
