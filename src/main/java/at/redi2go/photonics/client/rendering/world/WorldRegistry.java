@@ -1,6 +1,5 @@
 package at.redi2go.photonics.client.rendering.world;
 
-import at.redi2go.photonics.client.rendering.MinecraftAccessor;
 import at.redi2go.photonics.client.rendering.opengl.objects.Destructable;
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.opengl.rendering.IRenderDispatcher;
