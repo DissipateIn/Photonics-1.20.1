@@ -14,12 +14,12 @@ import org.joml.Vector3f;
 public class PBlock implements MemoryOwner {
    public static int numAllocated = 0;
    public final int blockId;
-   public int emissionColor;
-   private Supplier<Schematic> compiledSchematicSupplier;
-   private MemoryRegion blockMemory;
-   private int timesUsed = 0;
-   private boolean needsUpdate = false;
-   public boolean canOcclude = false;
+   public volatile int emissionColor;
+   private volatile Supplier<Schematic> compiledSchematicSupplier;
+   private volatile MemoryRegion blockMemory;
+   private volatile int timesUsed = 0;
+   private volatile boolean needsUpdate = false;
+   public volatile boolean canOcclude = false;
    public static final int BLOCK_SIZE = 16;
    public static final int INT_SIZE = 4;
    public static final int SCHEMATIC_SIZE = 16384;
