@@ -146,7 +146,6 @@ public class BlockRegistry implements Destructable {
       ((ReloadableResourceManager)Minecraft.getInstance().getResourceManager()).registerReloadListener(this.resourceReloadListener);
       this.memoryManager = memoryManager;
       memoryManager.allocate(PBlock.BYTE_SIZE);
-      PBlock.numAllocated = 0;
    }
 
    public void freeUnused() {
@@ -170,7 +169,7 @@ public class BlockRegistry implements Destructable {
             }
          } else {
             block.changeTimesUsed(1);
-            if (PBlock.numAllocated >= 8191) {
+            if (PBlock.numAllocated.get() >= 8191) {
                this.freeUnused();
             }
 
