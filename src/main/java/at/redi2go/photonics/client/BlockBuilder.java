@@ -3,6 +3,7 @@ package at.redi2go.photonics.client;
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.schematics.Schematic;
 import at.redi2go.photonics.client.rendering.world.PBlock;
+import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.buffer.GlMemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryOwner;
 import at.redi2go.photonics.client.rendering.world.buffer.SimpleMemoryOwner;
@@ -58,19 +59,13 @@ public class BlockBuilder {
       }
    };
 
-   public static void streamBlockBuild(BlockState blockState, PBlock block) {
+   public static void streamBlockBuild(BlockState blockState, PBlock block, BlockRegistry blockRegistry) {
       if (blockState.getBlock() != Blocks.LAVA && blockState.getBlock() != Blocks.LIGHT && blockState.getBlock() != Blocks.END_PORTAL) {
-         Raytracer.INSTANCE.queueOpenGLJob(() -> {
+         blockRegistry.queueOpenGLJob(() -> {
             Schematic schematic = buildBlockSchematic(blockState);
             schematic.initialize();
-            Raytracer.INSTANCE.queueUrgentBuildJob(() -> {
-               block.setCompiledSchematicSupplier(() -> schematic);
-               block.update(Raytracer.INSTANCE.getWorldRegistry().getCbMemoryManager());
-            });
-            schematic.optimizeThreaded().thenRun(() -> Raytracer.INSTANCE.queueUrgentBuildJob(() -> {
-                  block.setCompiledSchematicSupplier(() -> schematic);
-                  block.update(Raytracer.INSTANCE.getWorldRegistry().getCbMemoryManager());
-               }));
+            blockRegistry.queueSchematicUpdate(block, schematic);
+            schematic.optimizeThreaded().thenRun(() -> blockRegistry.queueSchematicUpdate(block, schematic));
          });
       }
    }
