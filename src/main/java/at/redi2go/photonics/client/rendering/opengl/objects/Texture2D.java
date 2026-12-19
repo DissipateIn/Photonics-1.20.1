@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.rendering.opengl.objects;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
@@ -45,6 +46,7 @@ public class Texture2D extends TextureObject {
    }
 
    private static int loadImage(BufferedImage image, int format, int width, int height, boolean pixelated, boolean alpha) {
+      RenderSystem.assertOnRenderThread();
       IntBuffer textureBuffer = null;
       if (image != null) {
          int[] data = new int[(alpha ? 4 : 3) * image.getWidth() * image.getHeight()];
@@ -69,17 +71,20 @@ public class Texture2D extends TextureObject {
 
    @Override
    public void bind() {
+      RenderSystem.assertOnRenderThread();
       GlStateManager._activeTexture(33984 + this.getTextureUnit());
       GlStateManager._bindTexture(this.getTextureId());
    }
 
    @Override
    public void unbind() {
+      RenderSystem.assertOnRenderThread();
       GL11.glBindTexture(3553, 0);
    }
 
    @Override
    public void clear(int i) {
+      RenderSystem.assertOnRenderThread();
       GL44.glClearTexImage(this.getTextureId(), 0, 6408, 5125, (ByteBuffer)null);
    }
 
@@ -105,6 +110,7 @@ public class Texture2D extends TextureObject {
 
    @Override
    public void free() {
+      RenderSystem.assertOnRenderThread();
       GL11.glDeleteTextures(this.textureId);
    }
 }
