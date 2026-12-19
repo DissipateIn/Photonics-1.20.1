@@ -23,7 +23,7 @@ public class GlMemoryManager implements MemoryManager {
    private final String name;
    private final ByteBuffer buffer;
    public int index = 0;
-   private int uploadBatchSize = Integer.MAX_VALUE;
+   private volatile int uploadBatchSize = Integer.MAX_VALUE;
    private final Deque<MemoryOwner> uploadQueue = new ConcurrentLinkedDeque<>();
    public final Queue<MemoryRegion> unusedBuffers = new ConcurrentLinkedQueue<>();
 
@@ -62,11 +62,11 @@ public class GlMemoryManager implements MemoryManager {
       }
    }
 
-   public MemoryManager allocateRegion(int byteSize) {
+   public synchronized MemoryManager allocateRegion(int byteSize) {
       return new GlMemoryManager.BufferRegion(this.allocate(byteSize));
    }
 
-   public void bind(int program, int blockIndex, int bindingPointIndex) {
+   public synchronized void bind(int program, int blockIndex, int bindingPointIndex) {
       this.ensureAllocated();
       GL30.glBindBufferBase(this.target.target, bindingPointIndex, this.id);
       if (this.target == GlTarget.SSBO) {
@@ -77,7 +77,7 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    @Nullable
-   public GlProgramBuffer findInProgram(int program) {
+   public synchronized GlProgramBuffer findInProgram(int program) {
       this.ensureAllocated();
 
       int blockIndex = switch (this.target) {
@@ -114,7 +114,7 @@ public class GlMemoryManager implements MemoryManager {
       return this.uploadQueue.isEmpty();
    }
 
-   public void download(Consumer<ByteBuffer> downloadContext) {
+   public synchronized void download(Consumer<ByteBuffer> downloadContext) {
       this.ensureAllocated();
       GL15.glBindBuffer(this.target.target, this.id);
       ByteBuffer downloadedBuffer = GL15.glMapBuffer(this.target.target, 35002, null);
@@ -165,7 +165,7 @@ public class GlMemoryManager implements MemoryManager {
       }
    }
 
-   public void setUploadBatchSize(int uploadBatchSize) {
+   public synchronized void setUploadBatchSize(int uploadBatchSize) {
       this.uploadBatchSize = uploadBatchSize;
    }
 
