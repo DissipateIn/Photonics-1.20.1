@@ -1,0 +1,64 @@
+name: Build Forge 1.20.1 Mod
+
+on:
+  push:
+    branches-ignore: [ ci-logs ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Build with Gradle
+        id: build
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle build --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Upload built JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: photonics-forge-1.20.1
+          path: build/libs/*.jar
+          if-no-files-found: warn
+
+      - name: Publish build log to ci-logs branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/logs
+          { echo "commit: $GITHUB_SHA"; echo "branch: $GITHUB_REF_NAME"; echo "build outcome: ${{ steps.build.outcome }}"; echo; tail -n 4000 build.log; } > /tmp/logs/latest.log
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf . -q
+          cp /tmp/logs/latest.log latest.log
+          REFMAP=$(find /home/runner/work -name "photonics.refmap.json" -path "*build*" 2>/dev/null | head -1)
+          [ -n "$REFMAP" ] && cp "$REFMAP" refmap.json || echo "no refmap generated" > refmap.json
+          git add latest.log refmap.json
+          git commit -q -m "build log for $GITHUB_SHA"
+          git push -f origin HEAD:ci-logs
+
+      - name: Fail if build failed
+        if: steps.build.outcome == 'failure'
+        run: exit 1
