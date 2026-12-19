@@ -121,9 +121,11 @@ public class RestirRenderer extends MainRenderer {
 
    @Override
    public void recalculateSizes() {
-      if (this.lightingRenderer != null && this.denoisingRenderer != null) {
+      if (this.lightingRenderer != null) {
          this.lightingRenderer.recalculateSizes();
-         this.denoisingRenderer.recalculateSizes();
+         if (this.denoisingRenderer != null) {
+            this.denoisingRenderer.recalculateSizes();
+         }
       }
    }
 
