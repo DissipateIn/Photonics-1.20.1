@@ -21,7 +21,7 @@ public class FaceBakeryMixin {
       method = {"bakeQuad"},
       at = {@At("RETURN")}
    )
-   private static void bakeQuad(
+   private void bakeQuad(
       Vector3f vector3f,
       Vector3f vector3f2,
       BlockElementFace blockElementFace,
