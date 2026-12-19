@@ -209,7 +209,9 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
    @Override
    public void requestChunkSnapshot(PChunkPos chunkPos) {
       ChunkKey key = new ChunkKey(chunkPos.x, chunkPos.y, chunkPos.z);
-      if (!this.completedChunkSnapshots.containsKey(key) && this.requestedChunkSnapshots.add(key)) {
+      // A terrain rebuild invalidates any completed-but-not-yet-consumed copy.
+      this.completedChunkSnapshots.remove(key);
+      if (this.requestedChunkSnapshots.add(key)) {
          this.pendingChunkSnapshots.add(key);
       }
    }
