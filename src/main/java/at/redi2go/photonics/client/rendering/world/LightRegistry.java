@@ -501,6 +501,17 @@ public class LightRegistry implements Destructable {
       }
    }
 
+   public void clearPendingBlockLoads() {
+      Lock writeLock = this.lock.writeLock();
+      writeLock.lock();
+      try {
+         this.pendingBlockLoads.clear();
+         this.queuedBlockLoads.clear();
+      } finally {
+         writeLock.unlock();
+      }
+   }
+
    private record BlockLoadPosition(int x, int y, int z) {
    }
 
