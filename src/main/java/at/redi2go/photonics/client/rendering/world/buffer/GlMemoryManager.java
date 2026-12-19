@@ -4,8 +4,10 @@ import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.util.BufferUtils;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -47,6 +49,7 @@ public class GlMemoryManager implements MemoryManager {
          MemoryRegion region = memoryIterator.next();
          if (region.end - region.begin == byteSize) {
             memoryIterator.remove();
+            region.generation++;
             region.allocated = true;
             return region;
          }
@@ -87,31 +90,80 @@ public class GlMemoryManager implements MemoryManager {
       return blockIndex == -1 ? null : new GlMemoryManager.FoundBuffer(program, blockIndex);
    }
 
+   /**
+    * Copies owner data without holding the manager monitor, then submits those
+    * immutable copies on the calling (render) thread. In particular, this method
+    * never acquires an owner monitor while holding the manager monitor: owner
+    * updates may safely queue work while holding their own monitor.
+    */
    @Override
-   public synchronized boolean upload() {
-      if (!this.isOpen()) {
-         return true;
-      }
-      this.ensureAllocated();
-      GL15.glBindBuffer(this.target.target, this.id);
+   public boolean upload() {
+      List<MemoryOwner> owners = new ArrayList<>();
+      synchronized (this) {
+         if (!this.isOpen()) {
+            return true;
+         }
 
-      for (int i = 0; i < this.uploadBatchSize && !this.uploadQueue.isEmpty(); i++) {
-         MemoryOwner memoryOwner = this.uploadQueue.poll();
-         if (memoryOwner == null) {
-            Photonics.warn("Memory owner is null?");
-         } else {
-            synchronized (memoryOwner) {
-               MemoryRegion memoryRegion = memoryOwner.getMemory();
-               if (memoryRegion != null) {
-                  GL15.glBufferSubData(this.target.target, (long)memoryRegion.begin, memoryRegion.getBuffer());
-                  memoryOwner.afterUpload();
+         int count = Math.max(0, this.uploadBatchSize);
+         for (int i = 0; i < count; i++) {
+            MemoryOwner owner = this.uploadQueue.pollFirst();
+            if (owner == null) {
+               break;
+            }
+            owners.add(owner);
+         }
+      }
+
+      List<UploadSnapshot> snapshots = new ArrayList<>(owners.size());
+      for (MemoryOwner owner : owners) {
+         synchronized (owner) {
+            MemoryRegion region = owner.getMemory();
+            if (region == null || !region.allocated) {
+               continue;
+            }
+
+            ByteBuffer source = region.getBuffer();
+            source.clear();
+            ByteBuffer copy = ByteBuffer.allocateDirect(source.remaining()).order(source.order());
+            copy.put(source);
+            copy.flip();
+            snapshots.add(new UploadSnapshot(owner, region, region.generation, copy));
+         }
+      }
+
+      boolean[] uploaded = new boolean[snapshots.size()];
+      if (!snapshots.isEmpty()) {
+         synchronized (this) {
+            if (this.isOpen()) {
+               this.ensureAllocated();
+               GL15.glBindBuffer(this.target.target, this.id);
+               try {
+                  for (int i = 0; i < snapshots.size(); i++) {
+                     UploadSnapshot snapshot = snapshots.get(i);
+                     MemoryRegion region = snapshot.region;
+                     // Allocation/free/reuse is serialized by this manager monitor.
+                     if (region.allocated && region.generation == snapshot.generation) {
+                        GL15.glBufferSubData(this.target.target, (long)region.begin, snapshot.data);
+                        uploaded[i] = true;
+                     }
+                  }
+               } finally {
+                  GL15.glBindBuffer(this.target.target, 0);
                }
             }
          }
       }
 
-      GL15.glBindBuffer(this.target.target, 0);
-      return this.uploadQueue.isEmpty();
+      // Callbacks run after releasing the manager monitor to preserve lock order.
+      for (int i = 0; i < snapshots.size(); i++) {
+         if (uploaded[i]) {
+            snapshots.get(i).owner.afterUpload();
+         }
+      }
+
+      synchronized (this) {
+         return this.uploadQueue.isEmpty();
+      }
    }
 
    public synchronized void download(Consumer<ByteBuffer> downloadContext) {
@@ -143,8 +195,9 @@ public class GlMemoryManager implements MemoryManager {
 
    @Override
    public synchronized void free(MemoryRegion memoryRegion) {
-      if (this.isOpen()) {
+      if (this.isOpen() && memoryRegion != null && memoryRegion.allocated) {
          memoryRegion.allocated = false;
+         memoryRegion.generation++;
          this.unusedBuffers.add(memoryRegion);
       }
    }
@@ -190,6 +243,20 @@ public class GlMemoryManager implements MemoryManager {
       return var2 == null ? -1 : var2.blockIndex();
    }
 
+   private static final class UploadSnapshot {
+      private final MemoryOwner owner;
+      private final MemoryRegion region;
+      private final long generation;
+      private final ByteBuffer data;
+
+      private UploadSnapshot(MemoryOwner owner, MemoryRegion region, long generation, ByteBuffer data) {
+         this.owner = owner;
+         this.region = region;
+         this.generation = generation;
+         this.data = data;
+      }
+   }
+
    private class BufferRegion implements MemoryManager {
       private final MemoryRegion memory;
       private int index;
@@ -215,6 +282,7 @@ public class GlMemoryManager implements MemoryManager {
                MemoryRegion region = memoryIterator.next();
                if (region.end - region.begin == byteSize) {
                   memoryIterator.remove();
+                  region.generation++;
                   region.allocated = true;
                   return region;
                }
@@ -249,8 +317,9 @@ public class GlMemoryManager implements MemoryManager {
       @Override
       public void free(MemoryRegion memoryRegion) {
          synchronized (GlMemoryManager.this) {
-            if (GlMemoryManager.this.isOpen()) {
+            if (GlMemoryManager.this.isOpen() && memoryRegion != null && memoryRegion.allocated) {
                memoryRegion.allocated = false;
+               memoryRegion.generation++;
                this.unusedBuffers.add(memoryRegion);
             }
          }
