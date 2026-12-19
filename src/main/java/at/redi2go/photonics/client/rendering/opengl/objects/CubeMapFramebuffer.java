@@ -15,7 +15,6 @@ public class CubeMapFramebuffer extends TextureObject {
    private final int size;
 
    public CubeMapFramebuffer(int size) {
-      RenderSystem.assertOnRenderThread();
       super(new int[]{1, 1, 4, 1}, 6408, 34067, createCubeMapTexture(size), false);
       this.size = size;
       this.fbo = GL30.glGenFramebuffers();
