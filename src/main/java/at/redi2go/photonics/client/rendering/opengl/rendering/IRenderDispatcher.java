@@ -5,6 +5,7 @@ import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
 import java.util.Set;
 import org.jetbrains.annotations.NonNls;
 import org.joml.Matrix4f;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -12,6 +13,8 @@ public interface IRenderDispatcher {
    TextureObject getTextureObject(String var1);
 
    Set<PChunkPos> getInboundChunks();
+
+   Vector3d getCameraPosition();
 
    boolean isChunkEmpty(PChunkPos var1);
 
