@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 
 public class WorldCompilerThread extends Thread implements Destructable {
    private WorldRegistry worldRegistry;
-   private boolean started = false;
+   private volatile boolean started = false;
 
    public WorldCompilerThread(WorldRegistry worldRegistry) {
       this.worldRegistry = worldRegistry;
@@ -17,13 +17,16 @@ public class WorldCompilerThread extends Thread implements Destructable {
 
    public void ensureRunning() {
       if (!this.started) {
-         this.start();
+         // Publish the running state before start(): run() may execute immediately.
          this.started = true;
+         this.start();
       }
    }
 
    public void sendStopSignal() {
       this.started = false;
+      // Wake the worker if it is in its timed wait so shutdown is not delayed.
+      this.interrupt();
    }
 
    @Override
@@ -48,6 +51,7 @@ public class WorldCompilerThread extends Thread implements Destructable {
                try {
                   this.wait(1000L);
                } catch (InterruptedException var5) {
+                  // Re-check the volatile stop flag at the top of the loop.
                }
             }
          }
