@@ -137,6 +137,10 @@ public class LightRegistry implements Destructable {
       return this.lock.readLock();
    }
 
+   public Lock writeLock() {
+      return this.lock.writeLock();
+   }
+
    public void init() {
       this.lightList = PhotonicsConfig.getLightList();
       this.registerLightBlocks(this.lightList);
@@ -482,15 +486,21 @@ public class LightRegistry implements Destructable {
 
    @Override
    public void free() {
-      this.lightsMemoryManager.free();
-      this.lightMappingMemoryManager.free();
-      if (this.registryMemoryManager != null) {
-         this.registryMemoryManager.free();
-      }
+      Lock writeLock = this.lock.writeLock();
+      writeLock.lock();
+      try {
+         this.lightsMemoryManager.free();
+         this.lightMappingMemoryManager.free();
+         if (this.registryMemoryManager != null) {
+            this.registryMemoryManager.free();
+         }
 
-      this.lightListObserver.unregister();
-      if (this.lightsProvider != null) {
-         PhotonicsConfig.removeLightProvider(this.lightsProvider);
+         this.lightListObserver.unregister();
+         if (this.lightsProvider != null) {
+            PhotonicsConfig.removeLightProvider(this.lightsProvider);
+         }
+      } finally {
+         writeLock.unlock();
       }
    }
 
