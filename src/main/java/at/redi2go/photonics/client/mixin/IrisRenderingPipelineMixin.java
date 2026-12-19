@@ -104,8 +104,9 @@ public abstract class IrisRenderingPipelineMixin {
 
                   for (int i = 0; i < shaders.length; i++) {
                      PhotonicsShader shader = shaders[i];
+                     // Preserve the original program index, including absent programs.
+                     photonicsShaders.add(shader);
                      if (shader != null) {
-                        photonicsShaders.add(shader);
                         compositeSources[i] = new ProgramSource(
                            shader.getFragmentName().substring(shader.getFragmentName().lastIndexOf(47) + 1),
                            readSource(shader.getVertexName()),

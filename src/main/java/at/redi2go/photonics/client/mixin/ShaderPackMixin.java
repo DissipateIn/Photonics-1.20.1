@@ -72,16 +72,20 @@ public abstract class ShaderPackMixin {
       Raytracer.SHADERPACK_CHANGED_OPTIONS = changedConfigs;
 
       try {
+         // Iris shader packs may omit shaders.properties. Treat that as an empty
+         // properties file instead of aborting shader-pack construction.
+         String propertiesContent = loadProperties(root, "shaders.properties").orElse("");
          Raytracer.SHADERPACK_PROPERTIES = new OrderBackedProperties();
          patchProperties = false;
-         Raytracer.SHADERPACK_PROPERTIES.load(new StringReader(loadProperties(root, "shaders.properties").orElseThrow()));
-         patchProperties = true;
+         Raytracer.SHADERPACK_PROPERTIES.load(new StringReader(propertiesContent));
          Raytracer.PATCHED_SHADERPACK_PROPERTIES = new OrderBackedProperties();
-         Raytracer.PATCHED_SHADERPACK_PROPERTIES.load(new StringReader(loadProperties(root, "shaders.properties").orElseThrow()));
+         Raytracer.PATCHED_SHADERPACK_PROPERTIES.load(new StringReader(propertiesContent));
       } catch (IOException var7) {
          Raytracer.SHADERPACK_PROPERTIES = new Properties();
          Raytracer.PATCHED_SHADERPACK_PROPERTIES = new Properties();
          Photonics.error(var7);
+      } finally {
+         patchProperties = true;
       }
    }
 
