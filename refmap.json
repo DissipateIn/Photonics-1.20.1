@@ -1,0 +1,66 @@
+{
+  "mappings": {
+    "at/redi2go/photonics/client/mixin/ReloadableResourceManagerAccessor": {
+      "listeners": "f_203816_:Ljava/util/List;"
+    },
+    "at/redi2go/photonics/client/mixin/FaceBakeryMixin": {
+      "bakeQuad": "Lnet/minecraft/client/renderer/block/model/FaceBakery;m_111600_(Lorg/joml/Vector3f;Lorg/joml/Vector3f;Lnet/minecraft/client/renderer/block/model/BlockElementFace;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/core/Direction;Lnet/minecraft/client/resources/model/ModelState;Lnet/minecraft/client/renderer/block/model/BlockElementRotation;ZLnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/block/model/BakedQuad;"
+    },
+    "at/redi2go/photonics/client/mixin/GameRendererMixin": {
+      "reloadShaders": "Lnet/minecraft/client/renderer/GameRenderer;m_172767_(Lnet/minecraft/server/packs/resources/ResourceProvider;)V"
+    },
+    "at/redi2go/photonics/client/mixin/GameRendererAccessor": {
+      "shaders": "f_172578_:Ljava/util/Map;"
+    },
+    "at/redi2go/photonics/client/mixin/VertexBufferMixin": {
+      "_drawWithShader": "Lcom/mojang/blaze3d/vertex/VertexBuffer;m_166876_(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V",
+      "Lnet/minecraft/client/renderer/ShaderInstance;apply()V": "Lnet/minecraft/client/renderer/ShaderInstance;m_173363_()V"
+    },
+    "at/redi2go/photonics/client/mixin/BlockModelRendererMixin": {
+      "putQuadData": "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;m_111023_(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/renderer/block/model/BakedQuad;FFFFIIIII)V",
+      "tesselateBlock": "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;m_234379_(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/client/resources/model/BakedModel;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;ZLnet/minecraft/util/RandomSource;JI)V",
+      "Lnet/minecraft/client/Minecraft;useAmbientOcclusion()Z": "Lnet/minecraft/client/Minecraft;m_91086_()Z"
+    },
+    "at/redi2go/photonics/client/mixin/WorldRendererMixin": {
+      "renderLevel": "Lnet/minecraft/client/renderer/LevelRenderer;m_109599_(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+      "Lnet/minecraft/client/renderer/LevelRenderer;renderChunkLayer(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_172993_(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V"
+    },
+    "at/redi2go/photonics/client/mixin/ChunkBuilderMeshingTaskMixin": {
+      "Lnet/minecraft/world/level/block/state/BlockState;getRenderShape()Lnet/minecraft/world/level/block/RenderShape;": "Lnet/minecraft/world/level/block/state/BlockState;m_60799_()Lnet/minecraft/world/level/block/RenderShape;",
+      "Lnet/minecraft/world/level/block/state/BlockState;hasBlockEntity()Z": "Lnet/minecraft/world/level/block/state/BlockState;m_155947_()Z"
+    }
+  },
+  "data": {
+    "searge": {
+      "at/redi2go/photonics/client/mixin/ReloadableResourceManagerAccessor": {
+        "listeners": "f_203816_:Ljava/util/List;"
+      },
+      "at/redi2go/photonics/client/mixin/FaceBakeryMixin": {
+        "bakeQuad": "Lnet/minecraft/client/renderer/block/model/FaceBakery;m_111600_(Lorg/joml/Vector3f;Lorg/joml/Vector3f;Lnet/minecraft/client/renderer/block/model/BlockElementFace;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/core/Direction;Lnet/minecraft/client/resources/model/ModelState;Lnet/minecraft/client/renderer/block/model/BlockElementRotation;ZLnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/block/model/BakedQuad;"
+      },
+      "at/redi2go/photonics/client/mixin/GameRendererMixin": {
+        "reloadShaders": "Lnet/minecraft/client/renderer/GameRenderer;m_172767_(Lnet/minecraft/server/packs/resources/ResourceProvider;)V"
+      },
+      "at/redi2go/photonics/client/mixin/GameRendererAccessor": {
+        "shaders": "f_172578_:Ljava/util/Map;"
+      },
+      "at/redi2go/photonics/client/mixin/VertexBufferMixin": {
+        "_drawWithShader": "Lcom/mojang/blaze3d/vertex/VertexBuffer;m_166876_(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V",
+        "Lnet/minecraft/client/renderer/ShaderInstance;apply()V": "Lnet/minecraft/client/renderer/ShaderInstance;m_173363_()V"
+      },
+      "at/redi2go/photonics/client/mixin/BlockModelRendererMixin": {
+        "putQuadData": "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;m_111023_(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/renderer/block/model/BakedQuad;FFFFIIIII)V",
+        "tesselateBlock": "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;m_234379_(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/client/resources/model/BakedModel;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;ZLnet/minecraft/util/RandomSource;JI)V",
+        "Lnet/minecraft/client/Minecraft;useAmbientOcclusion()Z": "Lnet/minecraft/client/Minecraft;m_91086_()Z"
+      },
+      "at/redi2go/photonics/client/mixin/WorldRendererMixin": {
+        "renderLevel": "Lnet/minecraft/client/renderer/LevelRenderer;m_109599_(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+        "Lnet/minecraft/client/renderer/LevelRenderer;renderChunkLayer(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_172993_(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V"
+      },
+      "at/redi2go/photonics/client/mixin/ChunkBuilderMeshingTaskMixin": {
+        "Lnet/minecraft/world/level/block/state/BlockState;getRenderShape()Lnet/minecraft/world/level/block/RenderShape;": "Lnet/minecraft/world/level/block/state/BlockState;m_60799_()Lnet/minecraft/world/level/block/RenderShape;",
+        "Lnet/minecraft/world/level/block/state/BlockState;hasBlockEntity()Z": "Lnet/minecraft/world/level/block/state/BlockState;m_155947_()Z"
+      }
+    }
+  }
+}

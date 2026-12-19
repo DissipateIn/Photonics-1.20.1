@@ -1,0 +1,87 @@
+commit: 5d503f13119820c44341850f6c7f5c16075bffbe
+branch: fix/schematic-resource-snapshot
+build outcome: success
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.8/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+MixinGradle did not locate the diffplug APT plugin, skipping eclipse task configuration
+
+> Task :downloadMcpConfig
+> Task :extractSrg
+> Task :createMcpToSrg
+
+> Task :compileJava
+Note: SpongePowered MIXIN Annotation Processor Version=0.8.5 (MixinGradle Version=0.7.38)
+Note: Supported obfuscation types: ObfuscationServiceMCP supports [notch] ObfuscationServiceFG3 supports [searge]
+Note: Loading searge mappings from /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/createMcpToSrg/output.tsrg
+Note: Writing refmap to /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/tmp/compileJava/compileJava-refmap.json
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/mixin/ProgramIdMixin.java:20: warning: Cannot find target for @Shadow field in net.irisshaders.iris.shaderpack.loading.ProgramId
+   @Shadow
+   ^
+Note: Writing refmap to /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/tmp/compileJava/compileJava-refmap.json
+Note: Writing searge composite mappings to /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/tmp/compileJava/compileJava-mappings.tsrg
+Note: Writing refmap to /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/tmp/compileJava/compileJava-refmap.json
+Note: Writing refmap to /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/tmp/compileJava/compileJava-refmap.json
+Note: Writing searge composite mappings to /home/runner/work/Photonics-1.20.1/Photonics-1.20.1/build/tmp/compileJava/compileJava-mappings.tsrg
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/rendering/world/BlockRegistry.java:297: warning: [removal] ResourceLocation(String) in ResourceLocation has been deprecated and marked for removal
+               new ResourceLocation("schematics/" + encodeBlockState(blockState) + ".alias")
+               ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/rendering/world/BlockRegistry.java:318: warning: [removal] ResourceLocation(String) in ResourceLocation has been deprecated and marked for removal
+         Optional<Resource> resource = resourceFactory.getResource(new ResourceLocation("schematics/" + encodeBlockState(blockState) + ".vox"));
+                                                                   ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/rendering/world/BlockRegistry.java:389: warning: [removal] ResourceLocation(String) in ResourceLocation has been deprecated and marked for removal
+         .getOptional(new ResourceLocation(blockName))
+                      ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/config/adapter/BlockAdapter.java:25: warning: [removal] ResourceLocation(String) in ResourceLocation has been deprecated and marked for removal
+      return (Block)BuiltInRegistries.BLOCK.getOptional(new ResourceLocation(str)).orElseThrow();
+                                                        ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/config/ShaderPackLights.java:56: warning: [removal] ResourceLocation(String,String) in ResourceLocation has been deprecated and marked for removal
+               ResourceLocation identifier = new ResourceLocation(blockId.id().getNamespace(), blockId.id().getName());
+                                             ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/config/ShaderPackLights.java:135: warning: [removal] ResourceLocation(String,String) in ResourceLocation has been deprecated and marked for removal
+               ResourceLocation id = new ResourceLocation(block.id().getNamespace(), block.id().getName());
+                                     ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/VoxelTerrainPrograms.java:141: warning: [removal] ResourceLocation(String,String) in ResourceLocation has been deprecated and marked for removal
+         GlProgram.Builder builder = GlProgram.builder(new ResourceLocation("photonics", "chunk_shader_for_" + name));
+                                                       ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/VoxelTerrainPrograms.java:198: warning: [removal] ResourceLocation(String,String) in ResourceLocation has been deprecated and marked for removal
+      return src == null ? null : new GlShader(type, new ResourceLocation("photonics", "sodium-terrain-" + file), src);
+                                                     ^
+/home/runner/work/Photonics-1.20.1/Photonics-1.20.1/src/main/java/at/redi2go/photonics/client/PhotonicNeoForge.java:21: warning: [removal] get() in ModLoadingContext has been deprecated and marked for removal
+      ModLoadingContext.get().registerExtensionPoint(
+                       ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+10 warnings
+
+> Task :addMixinsToJar
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :configureReobfTaskForReobfJar
+> Task :reobfJar
+> Task :configureReobfTaskForReobfJarJar
+> Task :addMixinsToJarJar
+> Task :jarJar SKIPPED
+> Task :reobfJarJar SKIPPED
+> Task :assemble
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :check UP-TO-DATE
+> Task :build
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797689377162.json
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.8/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 22s
+11 actionable tasks: 11 executed
