@@ -37,7 +37,7 @@ jobs:
           gradle build --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Upload built JAR
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: photonics-forge-1.20.1
           path: build/libs/*.jar

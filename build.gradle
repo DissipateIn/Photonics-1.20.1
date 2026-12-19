@@ -104,3 +104,8 @@ tasks.named('jar', Jar).configure {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// Forge 1.20.1 marks several still-valid APIs (ResourceLocation constructors, ModLoadingContext.get) "for removal"; they are correct for 1.20.1.
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs << '-Xlint:-removal'
+}
