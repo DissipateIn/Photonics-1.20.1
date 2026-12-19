@@ -129,7 +129,12 @@ public class WorldRegistry implements MemoryOwner, Destructable {
                this.buildQueue.poll().run();
             }
 
-            Vector3f worldOffset = toVec3f(MinecraftAccessor.getCameraPosition());
+            Vector3d cameraPosition = this.renderDispatcher.getCameraPosition();
+            if (cameraPosition == null) {
+               return;
+            }
+
+            Vector3f worldOffset = toVec3f(cameraPosition);
             worldOffset.floor();
             worldOffset.add((float)(-this.worldBlockSize) / 2.0F, (float)(-this.worldBlockSize) / 2.0F, (float)(-this.worldBlockSize) / 2.0F);
             worldOffset.mul(0.0625F);
@@ -330,7 +335,11 @@ public class WorldRegistry implements MemoryOwner, Destructable {
    }
 
    private void onChunkLoad(PChunkPos chunkPos) {
-      Vector3d cameraPosition = MinecraftAccessor.getCameraPosition();
+      Vector3d cameraPosition = this.renderDispatcher.getCameraPosition();
+      if (cameraPosition == null) {
+         return;
+      }
+
       PBlockPos chunkBlockPos = chunkPos.toBlockPos();
       double cameraDistance = new Vector3d((double)chunkBlockPos.x, (double)chunkBlockPos.y, (double)chunkBlockPos.z)
          .add(new Vector3f(8.0F))
