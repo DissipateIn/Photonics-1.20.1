@@ -48,27 +48,37 @@ public class ChunkBuilderMeshingTaskMixin {
       @Local(ordinal = 4) int maxY,
       @Local(ordinal = 5) int maxZ
    ) {
-      if (!Raytracer.isDisabled()) {
-         BlockPos lowerCorner = new BlockPos(minX, minY, minZ);
-         BlockPos upperCorner = new BlockPos(maxX, maxY, maxZ);
-         Raytracer.INSTANCE
-            .getWorldRegistry()
-            .queueBuildJob(
-               () -> Raytracer.INSTANCE.getWorldRegistry().loadChunk(new PChunkPos(lowerCorner.getX() / 16, lowerCorner.getY() / 16, lowerCorner.getZ() / 16))
-            );
-         Raytracer.INSTANCE.getWorldRegistry().wakeUpWorldBuilder();
-         LightRegistry lightRegistry = Raytracer.INSTANCE.getWorldRegistry().getLightRegistry();
-         Lock lock = lightRegistry.readLock();
+      BlockPos lowerCorner = new BlockPos(minX, minY, minZ);
+      BlockPos upperCorner = new BlockPos(maxX, maxY, maxZ);
+      LightRegistry lightRegistry;
+      Lock lock;
 
-         try {
-            lock.lock();
-
-            for (BlockPos blockPos : BlockPos.betweenClosed(lowerCorner, upperCorner)) {
-               lightRegistry.onBlockLoad(new Vector3f((float)blockPos.getX(), (float)blockPos.getY(), (float)blockPos.getZ()));
-            }
-         } finally {
-            lock.unlock();
+      // Capture the active registry and enqueue against that same instance. The
+      // global lifecycle lock prevents shader reload/free from racing this handoff.
+      synchronized (Raytracer.LOCK) {
+         Raytracer raytracer = Raytracer.INSTANCE;
+         if (raytracer == null) {
+            return;
          }
+
+         at.redi2go.photonics.client.rendering.world.WorldRegistry worldRegistry = raytracer.getWorldRegistry();
+         PChunkPos chunkPos = new PChunkPos(lowerCorner.getX() / 16, lowerCorner.getY() / 16, lowerCorner.getZ() / 16);
+         worldRegistry.queueBuildJob(() -> worldRegistry.loadChunk(chunkPos));
+         worldRegistry.wakeUpWorldBuilder();
+
+         lightRegistry = worldRegistry.getLightRegistry();
+         lock = lightRegistry.writeLock();
+         // Acquire while still holding the lifecycle lock so free() cannot
+         // dispose the registry between capture and the update.
+         lock.lock();
+      }
+
+      try {
+         for (BlockPos blockPos : BlockPos.betweenClosed(lowerCorner, upperCorner)) {
+            lightRegistry.onBlockLoad(new Vector3f((float)blockPos.getX(), (float)blockPos.getY(), (float)blockPos.getZ()));
+         }
+      } finally {
+         lock.unlock();
       }
    }
 
