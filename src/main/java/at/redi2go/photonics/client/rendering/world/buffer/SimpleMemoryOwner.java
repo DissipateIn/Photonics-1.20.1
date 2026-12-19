@@ -1,7 +1,7 @@
 package at.redi2go.photonics.client.rendering.world.buffer;
 
 public class SimpleMemoryOwner implements MemoryOwner {
-   private MemoryRegion memory;
+   private volatile MemoryRegion memory;
    private final int size;
 
    public SimpleMemoryOwner(GlMemoryManager memoryManager, int size) {
@@ -11,7 +11,11 @@ public class SimpleMemoryOwner implements MemoryOwner {
 
    public int[] test() {
       int[] test = new int[this.getSize() >> 2];
-      this.getMemory().getBuffer().asIntBuffer().get(test);
+      MemoryRegion region = this.getMemory();
+      if (region == null) {
+         return test;
+      }
+      region.getBuffer().asIntBuffer().get(test);
 
       for (int i = 0; i < test.length; i++) {
          if (test[i] != 0) {
@@ -23,7 +27,7 @@ public class SimpleMemoryOwner implements MemoryOwner {
    }
 
    @Override
-   public void allocate(MemoryManager memoryManager) {
+   public synchronized void allocate(MemoryManager memoryManager) {
       if (this.memory != null) {
          this.free(memoryManager);
       }
@@ -32,9 +36,12 @@ public class SimpleMemoryOwner implements MemoryOwner {
    }
 
    @Override
-   public void free(MemoryManager memoryManager) {
-      memoryManager.free(this.memory);
-      this.memory = null;
+   public synchronized void free(MemoryManager memoryManager) {
+      MemoryRegion current = this.memory;
+      if (current != null) {
+         memoryManager.free(current);
+         this.memory = null;
+      }
    }
 
    @Override

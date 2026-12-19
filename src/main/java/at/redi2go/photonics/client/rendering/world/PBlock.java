@@ -49,7 +49,7 @@ public class PBlock implements MemoryOwner {
    }
 
    @Override
-   public void allocate(MemoryManager memoryManager) {
+   public synchronized void allocate(MemoryManager memoryManager) {
       if (this.blockMemory == null) {
          this.blockMemory = memoryManager.allocate(this.getSize());
          this.needsUpdate = true;
@@ -58,9 +58,10 @@ public class PBlock implements MemoryOwner {
    }
 
    @Override
-   public void free(MemoryManager memoryManager) {
-      if (this.blockMemory != null) {
-         memoryManager.free(this.blockMemory);
+   public synchronized void free(MemoryManager memoryManager) {
+      MemoryRegion current = this.blockMemory;
+      if (current != null) {
+         memoryManager.free(current);
          this.needsUpdate = true;
          this.blockMemory = null;
          numAllocated.updateAndGet(count -> Math.max(0, count - 1));
@@ -68,31 +69,34 @@ public class PBlock implements MemoryOwner {
    }
 
    @Override
-   public boolean update(MemoryManager memoryManager) {
-      if (!this.needsUpdate) {
+   public synchronized boolean update(MemoryManager memoryManager) {
+      MemoryRegion currentMemory = this.blockMemory;
+      if (!this.needsUpdate || currentMemory == null) {
          return false;
-      } else {
-         this.needsUpdate = false;
-         Schematic schematic;
-         if (this.compiledSchematicSupplier != null) {
-            schematic = this.compiledSchematicSupplier.get();
-            this.canOcclude = SchematicAlgorithms.canOcclude(schematic);
-            this.compiledSchematicSupplier = null;
-         } else {
-            schematic = null;
-         }
-
-         IntBuffer buffer = this.blockMemory.getBuffer().asIntBuffer();
-         buffer.position(0);
-         buffer.put(this.blockId);
-         buffer.put(this.emissionColor);
-         if (schematic != null) {
-            buffer.put(schematic.getData());
-         }
-
-         memoryManager.queueUploadPriority(this);
-         return true;
       }
+
+      this.needsUpdate = false;
+      Schematic schematic;
+      if (this.compiledSchematicSupplier != null) {
+         schematic = this.compiledSchematicSupplier.get();
+         this.canOcclude = SchematicAlgorithms.canOcclude(schematic);
+         this.compiledSchematicSupplier = null;
+      } else {
+         schematic = null;
+      }
+
+      IntBuffer buffer = currentMemory.getBuffer().asIntBuffer();
+      buffer.position(0);
+      buffer.put(this.blockId);
+      buffer.put(this.emissionColor);
+      if (schematic != null) {
+         buffer.put(schematic.getData());
+      }
+
+      // This is safe while holding the owner monitor: upload() never acquires
+      // an owner monitor while it holds the memory-manager monitor.
+      memoryManager.queueUploadPriority(this);
+      return true;
    }
 
    @Override
@@ -110,15 +114,16 @@ public class PBlock implements MemoryOwner {
    }
 
    public int getIndex() {
-      return this.blockMemory.begin / (BYTE_SIZE / 8191);
+      MemoryRegion memory = this.blockMemory;
+      return memory.begin / (BYTE_SIZE / 8191);
    }
 
-   public void setCompiledSchematicSupplier(Supplier<Schematic> compiledSchematicSupplier) {
+   public synchronized void setCompiledSchematicSupplier(Supplier<Schematic> compiledSchematicSupplier) {
       this.compiledSchematicSupplier = compiledSchematicSupplier;
       this.needsUpdate = true;
    }
 
-   public void setEmissionColor(Vector3f color) {
+   public synchronized void setEmissionColor(Vector3f color) {
       int[] bytes = BufferUtils.packUnorm4x8(color.x, color.y, color.z, 0.0F);
       this.emissionColor = bytes[0] | bytes[1] << 8 | bytes[2] << 16;
       this.needsUpdate = true;
