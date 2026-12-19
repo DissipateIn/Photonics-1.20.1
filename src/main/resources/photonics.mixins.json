@@ -34,7 +34,9 @@
     "ShaderPropertiesMixin",
     "ShadowCompositeRendererMixin",
     "SodiumWorldRendererMixin",
-    "VertexBufferMixin"
+    "VertexBufferMixin",
+    "IrisChunkProgramOverridesMixin",
+    "SodiumTerrainPipelineAccessor"
   ],
   "client": [
     "BakedQuadMixin",

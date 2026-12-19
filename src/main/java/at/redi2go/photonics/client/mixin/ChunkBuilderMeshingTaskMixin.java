@@ -8,12 +8,16 @@ import at.redi2go.photonics.client.rendering.world.PBlock;
 import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
 import com.llamalad7.mixinextras.sugar.Local;
 import java.util.concurrent.locks.Lock;
+import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildBuffers;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildContext;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderCache;
+import me.jellysquid.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderContext;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask;
 import me.jellysquid.mods.sodium.client.util.task.CancellationToken;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraftforge.client.model.data.ModelData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -26,10 +30,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(
-   value = {ChunkBuilderMeshingTask.class},
-   remap = false
-)
+@Mixin({ChunkBuilderMeshingTask.class})
 public class ChunkBuilderMeshingTaskMixin {
    @Inject(
       method = {"execute(Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lme/jellysquid/mods/sodium/client/util/task/CancellationToken;)Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;"},
@@ -75,8 +76,10 @@ public class ChunkBuilderMeshingTaskMixin {
       method = {"execute(Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lme/jellysquid/mods/sodium/client/util/task/CancellationToken;)Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/world/level/block/state/BlockState;hasBlockEntity()Z"
-      )
+         target = "Lnet/minecraft/world/level/block/state/BlockState;hasBlockEntity()Z",
+         remap = true
+      ),
+      remap = false
    )
    public boolean hasBlockEntity(BlockState instance) {
       return !Raytracer.isDisabled() && PhotonicsConfig.isVoxelizedBlocksEnabled() && PhotonicsConfig.isVoxelized(instance.getBlock())
@@ -88,18 +91,30 @@ public class ChunkBuilderMeshingTaskMixin {
       method = {"execute(Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lme/jellysquid/mods/sodium/client/util/task/CancellationToken;)Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/world/level/block/state/BlockState;getRenderShape()Lnet/minecraft/world/level/block/RenderShape;"
-      )
+         target = "Lnet/minecraft/world/level/block/state/BlockState;getRenderShape()Lnet/minecraft/world/level/block/RenderShape;",
+         ordinal = 1,
+         remap = true
+      ),
+      remap = false
    )
    public RenderShape getRenderShape(
-      BlockState instance, @Local BlockRenderCache cache, @Local(ordinal = 0) MutableBlockPos blockPos, @Local(ordinal = 1) MutableBlockPos modelOffset
+      BlockState instance,
+      @Local BlockRenderCache cache,
+      @Local BlockRenderContext context,
+      @Local ChunkBuildBuffers buffers,
+      @Local(ordinal = 0) MutableBlockPos blockPos,
+      @Local(ordinal = 1) MutableBlockPos modelOffset
    ) {
       if (!Raytracer.isDisabled() && PhotonicsConfig.isVoxelizedBlocksEnabled() && PhotonicsConfig.isVoxelized(instance.getBlock())) {
          PBlock block = Raytracer.INSTANCE.getBlockRegistry().getBlock(instance);
          BlockState blockState = block != null && block.canOcclude ? Blocks.STONE.defaultBlockState() : Blocks.OAK_LEAVES.defaultBlockState();
          BakedModel model = cache.getBlockModels().getModelManager().getMissingModel();
+         // Embeddium 0.3.x renders through a BlockRenderContext instead of (model, state, pos, offset)
+         context.update(
+            blockPos, modelOffset, blockState, model, blockState.getSeed(blockPos), ModelData.EMPTY, ItemBlockRenderTypes.getChunkRenderType(blockState)
+         );
          ((BlockRendererExt)cache.getBlockRenderer()).photonics$setRenderingVoxelBlock(true);
-         cache.getBlockRenderer().renderModel(model, blockState, blockPos, modelOffset);
+         cache.getBlockRenderer().renderModel(context, buffers);
          ((BlockRendererExt)cache.getBlockRenderer()).photonics$setRenderingVoxelBlock(false);
          return RenderShape.INVISIBLE;
       } else {

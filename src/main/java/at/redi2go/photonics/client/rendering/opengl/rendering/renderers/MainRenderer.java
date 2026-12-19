@@ -62,7 +62,7 @@ public abstract class MainRenderer implements Destructable {
    public void bindProgramBuffers(int shaderId, IntSet usedBuffers) {
       int bindingPointIndex = 16;
 
-      for (GlProgramBuffer buffer : (List)this.foundMemories.computeIfAbsent(shaderId, id -> {
+      for (GlProgramBuffer buffer : (List<GlProgramBuffer>)this.foundMemories.computeIfAbsent(shaderId, id -> {
          ArrayList<GlProgramBuffer> memories = new ArrayList<>();
 
          for (Supplier<GlMemoryManager> glMemoryManagerSupplier : this.memoryCollection) {

@@ -19,67 +19,19 @@ public interface LightBlock {
       public static String PRIORITY_NAME = "priority";
       public static String VALUE_NAME = "value";
 
-      // $VF: Inserted dummy exception handlers to handle obfuscated exceptions
       public void write(JsonWriter out, LightBlock lightBlock) throws IOException {
-         Throwable var16;
-         label40:
-         if (lightBlock instanceof DefaultLightBlock var3) {
-            DefaultLightBlock var10000 = var3;
-
-            try {
-               var17 = var10000.value();
-            } catch (Throwable var10) {
-               var16 = var10;
-               boolean var10001 = false;
-               break label40;
-            }
-
-            String var8 = var17;
-            out.value(var8);
-            return;
+         if (lightBlock instanceof DefaultLightBlock defaultBlock) {
+            out.value(defaultBlock.value());
+         } else if (lightBlock instanceof LightBlockWithPriority prioritized) {
+            out.beginObject();
+            out.name(PRIORITY_NAME);
+            out.value((long)prioritized.priority());
+            out.name(VALUE_NAME);
+            out.value(prioritized.value());
+            out.endObject();
          } else {
-            label53: {
-               if (lightBlock instanceof LightBlockWithPriority var5) {
-                  LightBlockWithPriority var18 = var5;
-
-                  try {
-                     var19 = var18.value();
-                  } catch (Throwable var12) {
-                     var16 = var12;
-                     boolean var22 = false;
-                     break label53;
-                  }
-
-                  String var14 = var19;
-                  LightBlockWithPriority var20 = var5;
-
-                  try {
-                     var21 = var20.priority();
-                  } catch (Throwable var11) {
-                     var16 = var11;
-                     boolean var23 = false;
-                     break label53;
-                  }
-
-                  int var15 = var21;
-                  if (true) {
-                     out.beginObject();
-                     out.name(PRIORITY_NAME);
-                     out.value((long)var15);
-                     out.name(VALUE_NAME);
-                     out.value(var14);
-                     out.endObject();
-                     return;
-                  }
-               }
-
-               out.nullValue();
-               return;
-            }
+            out.nullValue();
          }
-
-         Throwable var13 = var16;
-         throw new MatchException(var13.toString(), var13);
       }
 
       public LightBlock read(JsonReader in) throws IOException {

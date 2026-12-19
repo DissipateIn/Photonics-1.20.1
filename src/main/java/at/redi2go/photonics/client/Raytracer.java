@@ -71,7 +71,7 @@ public class Raytracer implements Destructable {
       this.shaderPackPath = Iris.getShaderpacksDirectory().resolve(shaderPackName);
       ShaderPack buffers = (ShaderPack)Iris.getCurrentPack().orElseThrow();
       USED_BUFFERS.clear();
-      IntIterator properties = buffers.getBufferObjects().keySet().iterator();
+      IntIterator properties = ((at.redi2go.photonics.client.mixin.ShaderPackAccessor)buffers).getShaderProperties().getBufferObjects().keySet().iterator();
 
       while (properties.hasNext()) {
          Integer index = (Integer)properties.next();

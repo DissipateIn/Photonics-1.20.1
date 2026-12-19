@@ -17,14 +17,8 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.Button.OnPress;
-import net.minecraft.client.gui.layouts.GridLayout;
-import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LayoutSettings;
-import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.gui.layouts.GridLayout.RowHelper;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -50,10 +44,9 @@ public class PhotonicsSettingsScreen extends Screen {
    private final ToggleableListScreen.Model tracedBlocksModel;
    private final Screen parent;
    private SchematicExporter schematicExporter = null;
-   private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 61, 33);
 
    public PhotonicsSettingsScreen(Screen parent) {
-      super(Component.nullToEmpty("Photonics Client Settings"));
+      super(Component.literal("Photonics Client Settings"));
       this.parent = parent;
       this.tracedBlocksModel = new ToggleableListScreen.Model(
          PhotonicsConfig.getLightList()
@@ -102,35 +95,31 @@ public class PhotonicsSettingsScreen extends Screen {
             "Raytraced Lights", w -> this.minecraft.setScreen(tracedBlocks), "Configures, whether a specific block should emit ray-traced light", () -> true
          )
       );
-      LinearLayout linearLayout = (LinearLayout)this.layout.addToHeader(LinearLayout.vertical().spacing(8));
-      linearLayout.addChild(new StringWidget(Component.nullToEmpty("Photonics Mod settings"), this.font), LayoutSettings::alignHorizontallyCenter);
-      GridLayout gridLayout = new GridLayout();
-      gridLayout.defaultCellSetting().paddingHorizontal(4).paddingBottom(4).alignHorizontallyCenter();
-      RowHelper rowHelper = gridLayout.createRowHelper(2);
       int midX = this.width / 2;
       int i = 0;
 
       for (PhotonicsSettingsScreen.PButton button : buttons) {
          int x = i % 2 * 220 + midX - 210;
-         int y = (i / 2 + 1) * 30;
-         button.widget = Button.builder(Component.nullToEmpty(button.text), button.pressAction)
+         int y = (i / 2) * 30 + 40;
+         button.widget = Button.builder(Component.literal(button.text), button.pressAction)
             .pos(x, y)
             .size(200, 20)
-            .tooltip(Tooltip.create(Component.nullToEmpty(button.toolTip)))
+            .tooltip(Tooltip.create(Component.literal(button.toolTip)))
             .build();
          button.widget.active = button.active.getAsBoolean();
-         rowHelper.addChild(button.widget);
+         this.addRenderableWidget(button.widget);
          i++;
       }
 
-      this.layout.addToContents(gridLayout);
-      this.layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, buttonx -> this.onClose()).width(200).build());
-      this.layout.visitWidgets(x$0 -> this.addRenderableWidget(x$0));
-      this.layout.arrangeElements();
+      this.addRenderableWidget(
+         Button.builder(CommonComponents.GUI_DONE, buttonx -> this.onClose()).bounds(this.width / 2 - 100, this.height - 27, 200, 20).build()
+      );
    }
 
    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+      this.renderBackground(drawContext);
       super.render(drawContext, mouseX, mouseY, delta);
+      drawContext.drawCenteredString(this.font, Component.literal("Photonics Mod settings"), this.width / 2, 15, 0xFFFFFF);
    }
 
    public void exportSchematics() {

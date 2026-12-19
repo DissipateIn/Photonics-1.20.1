@@ -8,12 +8,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LayoutSettings;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -25,11 +21,10 @@ public class ToggleableListScreen extends Screen {
    private final Screen parent;
    private final ToggleableListScreen.Model model;
    private final Tooltip buttonTooltip;
-   private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 61, 33);
    private ToggleableListScreen.ToggleableList list;
 
    public ToggleableListScreen(Screen parent, String headline, ToggleableListScreen.Model model, @Nullable Tooltip buttonTooltip) {
-      super(Component.nullToEmpty(headline));
+      super(Component.literal(headline));
       this.parent = parent;
       this.model = model;
       this.buttonTooltip = buttonTooltip;
@@ -37,29 +32,25 @@ public class ToggleableListScreen extends Screen {
 
    protected void init() {
       super.init();
-      EditBox searchBox = new EditBox(this.font, 200, 20, Component.nullToEmpty("Search"));
+      EditBox searchBox = new EditBox(this.font, this.width / 2 - 100, 32, 200, 20, Component.literal("Search"));
       searchBox.setResponder(searchText -> {
          this.model.setFilter(searchText);
          this.list.init(this.buttonTooltip);
       });
-      LinearLayout searchLinearLayout = (LinearLayout)this.layout.addToHeader(LinearLayout.vertical().spacing(8));
-      searchLinearLayout.addChild(new StringWidget(this.getTitle(), this.font), LayoutSettings::alignHorizontallyCenter);
-      searchLinearLayout.addChild(searchBox, LayoutSettings::alignHorizontallyCenter);
+      this.model.setFilter("");
+      this.addRenderableWidget(searchBox);
       this.list = new ToggleableListScreen.ToggleableList(Minecraft.getInstance(), this);
       this.list.init(this.buttonTooltip);
-      this.layout.addToContents(this.list);
-      this.layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).width(200).build());
-      this.layout.visitWidgets(x$0 -> this.addRenderableWidget(x$0));
-      this.layout.arrangeElements();
-   }
-
-   protected void repositionElements() {
-      this.layout.arrangeElements();
-      this.list.updateSize(this.width, this.layout);
+      this.addRenderableWidget(this.list);
+      this.addRenderableWidget(
+         Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).bounds(this.width / 2 - 100, this.height - 27, 200, 20).build()
+      );
    }
 
    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+      this.renderBackground(drawContext);
       super.render(drawContext, mouseX, mouseY, delta);
+      drawContext.drawCenteredString(this.font, this.getTitle(), this.width / 2, 12, 0xFFFFFF);
    }
 
    public void onClose() {
@@ -112,7 +103,7 @@ public class ToggleableListScreen extends Screen {
 
    public class ToggleableList extends ContainerObjectSelectionList<ToggleableListScreen.Entry> {
       public ToggleableList(Minecraft minecraft, ToggleableListScreen toggleableListScreen) {
-         super(minecraft, toggleableListScreen.width, toggleableListScreen.layout.getContentHeight(), toggleableListScreen.layout.getHeaderHeight(), 20);
+         super(minecraft, toggleableListScreen.width, toggleableListScreen.height, 61, toggleableListScreen.height - 33, 20);
       }
 
       public void init(@Nullable Tooltip tooltip) {
@@ -126,13 +117,10 @@ public class ToggleableListScreen extends Screen {
       public class ListEntry extends ToggleableListScreen.Entry {
          private final ToggleableListScreen.ModelEntry model;
          private final Button resetButton;
-         private int cx;
-         private int cy;
-         private int cm;
 
          public ListEntry(ToggleableListScreen.ModelEntry model, @Nullable Tooltip tooltip) {
             this.model = model;
-            this.resetButton = Button.builder(Component.nullToEmpty(model.isEnabled() ? "ON" : "OFF"), button -> {
+            this.resetButton = Button.builder(Component.literal(model.isEnabled() ? "ON" : "OFF"), button -> {
                model.setEnabled(!model.isEnabled());
                this.refreshEntry();
             }).tooltip(tooltip).bounds(0, 0, 75, 20).build();
@@ -140,7 +128,7 @@ public class ToggleableListScreen extends Screen {
 
          @Override
          void refreshEntry() {
-            this.resetButton.setMessage(Component.nullToEmpty(this.model.isEnabled() ? "ON" : "OFF"));
+            this.resetButton.setMessage(Component.literal(this.model.isEnabled() ? "ON" : "OFF"));
          }
 
          @NotNull
@@ -153,19 +141,13 @@ public class ToggleableListScreen extends Screen {
             return List.of(this.resetButton);
          }
 
-         public void renderContent(GuiGraphics guiGraphics, int i, int j, boolean bl, float f) {
-            int k = ToggleableList.this.getScrollbarPosition() - this.resetButton.getWidth() - 10;
-            int l = this.cy - 2;
-            this.resetButton.setPosition(k, l);
-            this.resetButton.render(guiGraphics, i, j, f);
-            guiGraphics.drawString(ToggleableList.this.minecraft.font, this.model.getDisplayValue(), this.cx, this.cm - 4, -1);
-         }
-
-         public void render(GuiGraphics var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8, boolean var9, float var10) {
-            this.cx = var4;
-            this.cy = var3;
-            this.cm = var3 + var6 / 2;
-            this.renderContent(var1, var7, var8, var9, var10);
+         public void render(
+            GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovered, float partialTick
+         ) {
+            int buttonX = ToggleableList.this.getScrollbarPosition() - this.resetButton.getWidth() - 10;
+            this.resetButton.setPosition(buttonX, top - 2);
+            this.resetButton.render(guiGraphics, mouseX, mouseY, partialTick);
+            guiGraphics.drawString(ToggleableList.this.minecraft.font, this.model.getDisplayValue(), left, top + height / 2 - 4, -1);
          }
       }
    }

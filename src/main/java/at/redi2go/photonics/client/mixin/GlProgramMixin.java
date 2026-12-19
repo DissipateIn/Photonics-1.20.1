@@ -24,7 +24,7 @@ public class GlProgramMixin implements GlProgramExt {
       remap = false
    )
    public void applyTail(CallbackInfo ci) {
-      int programId = ((GlProgram)this).handle();
+      int programId = ((GlProgram)(Object)this).handle();
       Raytracer.bindBuffers(programId);
       if (this.photonicsShader != null) {
          this.photonicsShader.bindFramebuffer();

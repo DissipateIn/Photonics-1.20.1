@@ -121,7 +121,7 @@ public abstract class IrisRenderingPipelineMixin {
                   }
 
                   CompositeRenderer compositeRenderer = new CompositeRenderer(
-                     (IrisRenderingPipeline)this,
+                     (IrisRenderingPipeline)(Object)this,
                      programSet.getPackDirectives(),
                      compositeSources,
                      new ComputeSource[0][0],

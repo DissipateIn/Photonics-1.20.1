@@ -55,6 +55,6 @@ public record TagLightPredicate(Block block, @Nullable CompoundTag nbt, Map<Stri
    }
 
    static boolean isNbtEqual(CompoundTag nbt, BlockEntity blockEntity, LevelReader level) {
-      return NbtUtils.compareNbt(nbt, blockEntity.saveWithFullMetadata(level.registryAccess()), true);
+      return NbtUtils.compareNbt(nbt, blockEntity.saveWithFullMetadata(), true);
    }
 }

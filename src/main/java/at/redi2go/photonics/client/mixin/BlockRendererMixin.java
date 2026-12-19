@@ -5,7 +5,7 @@ import at.redi2go.photonics.client.Raytracer;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildBuffers;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.buffers.ChunkModelBuilder;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderer;
-import me.jellysquid.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
+import me.jellysquid.mods.sodium.client.render.chunk.terrain.material.Material;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,14 +20,14 @@ public class BlockRendererMixin implements BlockRendererExt {
    private boolean renderingVoxelBlock = false;
 
    @Redirect(
-      method = {"bufferQuad"},
+      method = {"renderModel"},
       at = @At(
          value = "INVOKE",
-         target = "Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildBuffers;get(Lme/jellysquid/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;)Lme/jellysquid/mods/sodium/client/render/chunk/compile/buffers/ChunkModelBuilder;"
+         target = "Lme/jellysquid/mods/sodium/client/render/chunk/compile/ChunkBuildBuffers;get(Lme/jellysquid/mods/sodium/client/render/chunk/terrain/material/Material;)Lme/jellysquid/mods/sodium/client/render/chunk/compile/buffers/ChunkModelBuilder;"
       )
    )
-   public ChunkModelBuilder get(ChunkBuildBuffers instance, TerrainRenderPass pass) {
-      return !this.renderingVoxelBlock ? instance.get(pass) : instance.get(Raytracer.VOXEL);
+   public ChunkModelBuilder get(ChunkBuildBuffers instance, Material material) {
+      return !this.renderingVoxelBlock ? instance.get(material) : instance.get(Raytracer.VOXEL);
    }
 
    @Override

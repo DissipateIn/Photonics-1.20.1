@@ -53,7 +53,9 @@ jobs:
           git checkout --orphan ci-logs-tmp
           git rm -rf . -q
           cp /tmp/logs/latest.log latest.log
-          git add latest.log
+          REFMAP=$(find /home/runner/work -name "photonics.refmap.json" -path "*build*" 2>/dev/null | head -1)
+          [ -n "$REFMAP" ] && cp "$REFMAP" refmap.json || echo "no refmap generated" > refmap.json
+          git add latest.log refmap.json
           git commit -q -m "build log for $GITHUB_SHA"
           git push -f origin HEAD:ci-logs
 

@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class BlockOcclusionCacheMixin {
    @Shadow
    @Final
-   private MutableBlockPos cachedPositionObject;
+   private MutableBlockPos cpos;
 
    @Inject(
       method = {"shouldDrawSide"},
@@ -31,7 +31,7 @@ public class BlockOcclusionCacheMixin {
       cancellable = true
    )
    public void shouldDrawSide(BlockState selfBlockState, BlockGetter view, BlockPos selfPos, Direction facing, CallbackInfoReturnable<Boolean> cir) {
-      MutableBlockPos neighborPos = this.cachedPositionObject;
+      MutableBlockPos neighborPos = this.cpos;
       neighborPos.setWithOffset(selfPos, facing);
       BlockState neighborBlockState = view.getBlockState(neighborPos);
       if (PhotonicsConfig.isVoxelizedBlocksEnabled() && PhotonicsConfig.isVoxelized(neighborBlockState.getBlock())) {

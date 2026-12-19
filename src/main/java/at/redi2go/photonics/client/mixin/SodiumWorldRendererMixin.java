@@ -2,6 +2,7 @@ package at.redi2go.photonics.client.mixin;
 
 import at.redi2go.photonics.client.Raytracer;
 import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderMatrices;
 import me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.minecraft.client.renderer.RenderType;
@@ -25,9 +26,10 @@ public class SodiumWorldRendererMixin {
       method = {"drawChunkLayer"},
       at = {@At("HEAD")}
    )
-   public void drawChunkLayer(RenderType renderLayer, ChunkRenderMatrices matrices, double x, double y, double z, CallbackInfo ci) {
+   public void drawChunkLayer(RenderType renderLayer, PoseStack matrixStack, double x, double y, double z, CallbackInfo ci) {
+      // Embeddium 0.3.x takes a PoseStack and builds the ChunkRenderMatrices itself
       if (renderLayer == RenderType.solid()) {
-         this.renderSectionManager.renderLayer(matrices, Raytracer.VOXEL, x, y, z);
+         this.renderSectionManager.renderLayer(ChunkRenderMatrices.from(matrixStack), Raytracer.VOXEL, x, y, z);
       }
    }
 }

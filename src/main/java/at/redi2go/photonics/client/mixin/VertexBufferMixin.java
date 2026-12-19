@@ -17,8 +17,8 @@ public class VertexBufferMixin {
       method = {"_drawWithShader"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/ShaderInstance;setDefaultUniforms(Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/platform/Window;)V",
-         shift = Shift.AFTER
+         target = "Lnet/minecraft/client/renderer/ShaderInstance;apply()V",
+         shift = Shift.BEFORE
       )}
    )
    public void drawInternal(Matrix4f viewMatrix, Matrix4f projectionMatrix, ShaderInstance program, CallbackInfo ci) {

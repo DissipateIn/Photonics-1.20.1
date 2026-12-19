@@ -58,7 +58,7 @@ public class BufferUtils {
       int[] bytes = new int[data.length];
 
       for (int i = 0; i < data.length; i++) {
-         bytes[i] = (int)Math.round(Math.clamp((double)data[i], 0.0, 1.0) * 255.0);
+         bytes[i] = (int)Math.round(Math.max(0.0, Math.min(1.0, (double)data[i])) * 255.0);
       }
 
       return bytes;

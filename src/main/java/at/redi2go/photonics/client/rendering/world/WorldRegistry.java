@@ -422,18 +422,14 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       float x = (float)normal.getX();
       float y = (float)normal.getY();
       float z = (float)normal.getZ();
-      return Math.clamp(
-         (long)(
-            (int)(
-               (double)Math.abs(x) * ((double)x * 0.5 + 0.5)
-                  + (double)Math.abs(y) * ((double)y * 0.5 + 2.5)
-                  + (double)Math.abs(z) * ((double)z * 0.5 + 4.5)
-                  + 0.5
-            )
-         ),
-         0,
-         5
+      // Java 17: Math.clamp(long,int,int) does not exist
+      int index = (int)(
+         (double)Math.abs(x) * ((double)x * 0.5 + 0.5)
+            + (double)Math.abs(y) * ((double)y * 0.5 + 2.5)
+            + (double)Math.abs(z) * ((double)z * 0.5 + 4.5)
+            + 0.5
       );
+      return Math.max(0, Math.min(5, index));
    }
 
    static {
