@@ -1,6 +1,5 @@
 package at.redi2go.photonics.client.rendering.world.buffer;
 
-import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.util.BufferUtils;
 import java.nio.ByteBuffer;
@@ -157,9 +156,13 @@ public class GlMemoryManager implements MemoryManager {
       // Preserve the owner-side callback lock without nesting it under the manager lock.
       for (int i = 0; i < snapshots.size(); i++) {
          if (uploaded[i]) {
-            MemoryOwner owner = snapshots.get(i).owner;
-            synchronized (owner) {
-               owner.afterUpload();
+            UploadSnapshot snapshot = snapshots.get(i);
+            synchronized (snapshot.owner) {
+               if (snapshot.owner.getMemory() == snapshot.region
+                  && snapshot.region.allocated
+                  && snapshot.region.generation == snapshot.generation) {
+                  snapshot.owner.afterUpload();
+               }
             }
          }
       }
