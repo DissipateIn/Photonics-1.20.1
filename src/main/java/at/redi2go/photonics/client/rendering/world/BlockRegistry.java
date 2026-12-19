@@ -275,9 +275,14 @@ public class BlockRegistry implements Destructable {
    @Override
    public void free() {
       this.active = false;
-      this.blockSchematicCache.clear();
       ((ReloadableResourceManagerAccessor)Minecraft.getInstance().getResourceManager()).getListeners().remove(this.resourceReloadListener);
       this.memoryManager.free();
+      for (PBlock block : this.blockSchematicCache.values()) {
+         synchronized (block) {
+            block.free(this.memoryManager);
+         }
+      }
+      this.blockSchematicCache.clear();
    }
 
    public Map<BlockState, PBlock> getBlockSchematicCache() {
