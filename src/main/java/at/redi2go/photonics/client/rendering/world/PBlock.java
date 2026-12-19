@@ -18,7 +18,7 @@ public class PBlock implements MemoryOwner {
    public volatile int emissionColor;
    private volatile Supplier<Schematic> compiledSchematicSupplier;
    private volatile MemoryRegion blockMemory;
-   private volatile int timesUsed = 0;
+   private final AtomicInteger timesUsed = new AtomicInteger();
    private volatile boolean needsUpdate = false;
    public volatile boolean canOcclude = false;
    public static final int BLOCK_SIZE = 16;
@@ -37,11 +37,11 @@ public class PBlock implements MemoryOwner {
    }
 
    public boolean isUsed() {
-      return this.timesUsed > 0;
+      return this.timesUsed.get() > 0;
    }
 
    public void changeTimesUsed(int delta) {
-      this.timesUsed = Math.max(0, this.timesUsed + delta);
+      this.timesUsed.updateAndGet(count -> Math.max(0, count + delta));
    }
 
    public boolean isAllocated() {
