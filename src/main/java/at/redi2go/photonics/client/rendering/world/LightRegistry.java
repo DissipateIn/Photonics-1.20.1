@@ -27,6 +27,7 @@ import java.util.AbstractQueue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -202,13 +203,16 @@ public class LightRegistry implements Destructable {
                   // Query chunk/world state before dispatching workers. The predicate
                   // is backed by Minecraft's Level and chunk-section APIs, which
                   // must not be queried concurrently from arbitrary worker threads.
+                  Map<PChunkPos, Boolean> emptyChunkCache = new HashMap<>();
                   List<List<LightNodePos>> nodesByX = new ArrayList<>(this.nodeCount);
                   for (int x = 0; x < this.nodeCount; x++) {
                      List<LightNodePos> nodes = new ArrayList<>(this.nodeCount * this.nodeCount);
                      for (int y = 0; y < this.nodeCount; y++) {
                         for (int z = 0; z < this.nodeCount; z++) {
                            LightNodePos lightNodePos = new LightNodePos(x, y, z);
-                           if (!this.chunkEmptyPredicate.test(lightNodePos.toBlockPos(this.nodeSize, blockOffset).toChunkPos())) {
+                           PChunkPos chunkPos = lightNodePos.toBlockPos(this.nodeSize, blockOffset).toChunkPos();
+                           boolean chunkEmpty = emptyChunkCache.computeIfAbsent(chunkPos, this.chunkEmptyPredicate::test);
+                           if (!chunkEmpty) {
                               nodes.add(lightNodePos);
                            }
                         }
