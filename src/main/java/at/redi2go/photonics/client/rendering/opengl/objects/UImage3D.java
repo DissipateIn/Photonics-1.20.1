@@ -18,12 +18,11 @@ public class UImage3D extends TextureObject {
    private final Supplier<Vector3f> resolutionSupplier;
 
    public UImage3D(Supplier<Vector3f> resolutionSupplier, String dataType, boolean alpha, int bytesPerChannel, boolean interpolate) {
-      RenderSystem.assertOnRenderThread();
       super(
          new int[]{0, 0, 0, alpha ? 4 : 3, bytesPerChannel},
          GL.pGetInternalFormat((alpha ? "RGBA" : "RGB") + 8 * bytesPerChannel + dataType),
          32879,
-         GL11.glGenTextures(),
+         createTextureId(),
          true
       );
       this.resolutionSupplier = resolutionSupplier;
@@ -34,6 +33,11 @@ public class UImage3D extends TextureObject {
       GL11.glTexParameteri(32879, 10243, 33071);
       GL11.glTexParameteri(32879, 32882, 33071);
       GL11.glBindTexture(32879, 0);
+   }
+
+   private static int createTextureId() {
+      RenderSystem.assertOnRenderThread();
+      return GL11.glGenTextures();
    }
 
    @Override
