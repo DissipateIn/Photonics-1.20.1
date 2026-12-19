@@ -8,11 +8,12 @@ import at.redi2go.photonics.client.rendering.world.buffer.MemoryOwner;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryRegion;
 import java.nio.IntBuffer;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.joml.Vector3f;
 
 public class PBlock implements MemoryOwner {
-   public static int numAllocated = 0;
+   public static final AtomicInteger numAllocated = new AtomicInteger();
    public final int blockId;
    public volatile int emissionColor;
    private volatile Supplier<Schematic> compiledSchematicSupplier;
@@ -52,7 +53,7 @@ public class PBlock implements MemoryOwner {
       if (this.blockMemory == null) {
          this.blockMemory = memoryManager.allocate(this.getSize());
          this.needsUpdate = true;
-         numAllocated++;
+         numAllocated.incrementAndGet();
       }
    }
 
@@ -62,7 +63,7 @@ public class PBlock implements MemoryOwner {
          memoryManager.free(this.blockMemory);
          this.needsUpdate = true;
          this.blockMemory = null;
-         numAllocated = Math.max(0, numAllocated - 1);
+         numAllocated.updateAndGet(count -> Math.max(0, count - 1));
       }
    }
 
