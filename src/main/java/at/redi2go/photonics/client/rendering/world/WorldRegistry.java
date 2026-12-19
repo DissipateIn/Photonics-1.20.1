@@ -51,7 +51,7 @@ public class WorldRegistry implements MemoryOwner, Destructable {
    private Vector3d liveWorldBlockOffset = new Vector3d();
    private PBlockPos liveWorldMinVoxel = new PBlockPos(0, 0, 0);
    private PBlockPos liveWorldMaxVoxel = new PBlockPos(0, 0, 0);
-   private WorldRegistry.BuildStage buildStage = WorldRegistry.BuildStage.IDLE;
+   private volatile WorldRegistry.BuildStage buildStage = WorldRegistry.BuildStage.IDLE;
    private boolean closeChunkUpdate = false;
    private boolean closeChunkUpload = false;
    private final int worldBlockSize;
