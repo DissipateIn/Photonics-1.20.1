@@ -19,8 +19,7 @@ public class AtomicIntegerImage extends TextureObject {
    private final Supplier<Vector3f> resolutionSupplier;
 
    public AtomicIntegerImage(Supplier<Vector3f> resolutionSupplier) {
-      RenderSystem.assertOnRenderThread();
-      super(new int[]{0, 0, 0, 1, 4}, 33334, 32879, GL11.glGenTextures(), true);
+      super(new int[]{0, 0, 0, 1, 4}, 33334, 32879, createTextureId(), true);
       this.resolutionSupplier = resolutionSupplier;
       GL11.glBindTexture(32879, this.getTextureId());
       GL11.glTexParameteri(32879, 10241, 9728);
@@ -30,6 +29,11 @@ public class AtomicIntegerImage extends TextureObject {
       GL11.glTexParameteri(32879, 32882, 33071);
       GL11.glBindTexture(32879, 0);
       this.updatePerFrame();
+   }
+
+   private static int createTextureId() {
+      RenderSystem.assertOnRenderThread();
+      return GL11.glGenTextures();
    }
 
    @Override
