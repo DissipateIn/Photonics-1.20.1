@@ -172,13 +172,11 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       }
 
       for (PChunkPos chunkPosx : inboundNonEmptyChunks) {
-         if (!this.chunks.containsKey(chunkPosx)) {
-            WorldChunkSnapshot snapshot = this.renderDispatcher.pollChunkSnapshot(chunkPosx);
-            if (snapshot == null) {
-               this.renderDispatcher.requestChunkSnapshot(chunkPosx);
-            } else {
-               this.loadChunk(chunkPosx, snapshot);
-            }
+         WorldChunkSnapshot snapshot = this.renderDispatcher.pollChunkSnapshot(chunkPosx);
+         if (snapshot != null) {
+            this.loadChunk(chunkPosx, snapshot);
+         } else if (!this.chunks.containsKey(chunkPosx)) {
+            this.renderDispatcher.requestChunkSnapshot(chunkPosx);
          }
       }
 
@@ -202,6 +200,15 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       this.worldMaxVoxel.add(16, 16, 16);
       this.worldMaxVoxel.sub(this.rtToWorldBlockOffset.x, this.rtToWorldBlockOffset.y, this.rtToWorldBlockOffset.z);
       this.worldMaxVoxel.scale(16, 16, 16);
+   }
+
+   /**
+    * Requests a fresh client-thread snapshot for a chunk reported by the
+    * terrain mesher. The actual world read is deferred to the render hook.
+    */
+   public void loadChunk(PChunkPos chunkPos) {
+      this.ensureWorldThread();
+      this.renderDispatcher.requestChunkSnapshot(chunkPos);
    }
 
    private void loadChunk(PChunkPos chunkPos, WorldChunkSnapshot snapshot) {
