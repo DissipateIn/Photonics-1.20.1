@@ -121,11 +121,13 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
          this.worldSnapshot = null;
          this.snapshotLevel = null;
          this.clearChunkSnapshotQueues();
+         this.clearPendingLightEvents();
          return;
       }
       if (this.snapshotLevel != level) {
          this.snapshotLevel = level;
          this.clearChunkSnapshotQueues();
+         this.clearPendingLightEvents();
       }
       Raytracer raytracer = Raytracer.INSTANCE;
       if (raytracer != null && raytracer.getRenderDispatcher() == this) {
@@ -300,6 +302,13 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
       this.pendingChunkSnapshots.clear();
       this.requestedChunkSnapshots.clear();
       this.completedChunkSnapshots.clear();
+   }
+
+   private void clearPendingLightEvents() {
+      Raytracer raytracer = Raytracer.INSTANCE;
+      if (raytracer != null && raytracer.getRenderDispatcher() == this) {
+         raytracer.getWorldRegistry().getLightRegistry().clearPendingBlockLoads();
+      }
    }
 
    private record ChunkKey(int x, int y, int z) {
