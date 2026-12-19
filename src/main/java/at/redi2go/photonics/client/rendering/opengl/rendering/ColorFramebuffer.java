@@ -217,11 +217,16 @@ public class ColorFramebuffer extends GlFramebuffer {
       private final boolean interpolate;
 
       private FramebufferAttachment(ColorFramebuffer framebuffer, int width, int height, String internalFormat, boolean interpolate) {
-         super(new int[]{width, height}, GL.pGetInternalFormat(internalFormat), 3553, GL11.glGenTextures(), false);
+         super(new int[]{width, height}, GL.pGetInternalFormat(internalFormat), 3553, createTexture(), false);
          this.framebuffer = framebuffer;
          this.internalFormat = internalFormat;
          this.interpolate = interpolate;
          this.init(width, height);
+      }
+
+      private static int createTexture() {
+         RenderSystem.assertOnRenderThread();
+         return GL11.glGenTextures();
       }
 
       private void init(int width, int height) {
@@ -243,12 +248,14 @@ public class ColorFramebuffer extends GlFramebuffer {
 
       @Override
       public void bind() {
+         RenderSystem.assertOnRenderThread();
          GlStateManager._activeTexture(33984 + this.getTextureUnit());
          GlStateManager._bindTexture(this.getTextureId());
       }
 
       @Override
       public void unbind() {
+         RenderSystem.assertOnRenderThread();
          GlStateManager._bindTexture(0);
       }
 
