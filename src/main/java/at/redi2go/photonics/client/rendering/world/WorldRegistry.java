@@ -51,7 +51,7 @@ public class WorldRegistry implements MemoryOwner, Destructable {
    private Vector3d liveWorldBlockOffset = new Vector3d();
    private PBlockPos liveWorldMinVoxel = new PBlockPos(0, 0, 0);
    private PBlockPos liveWorldMaxVoxel = new PBlockPos(0, 0, 0);
-   private WorldRegistry.BuildStage buildStage = WorldRegistry.BuildStage.IDLE;
+   private volatile WorldRegistry.BuildStage buildStage = WorldRegistry.BuildStage.IDLE;
    private boolean closeChunkUpdate = false;
    private boolean closeChunkUpload = false;
    private final int worldBlockSize;
@@ -118,26 +118,35 @@ public class WorldRegistry implements MemoryOwner, Destructable {
       if (this.buildStage == WorldRegistry.BuildStage.IDLE) {
          this.ensureWorldThread();
          this.changeBuildStage(WorldRegistry.BuildStage.COMPILE);
-         PBlockPos previousBlockOffset = this.rtToWorldBlockOffset;
+         boolean compileCompleted = false;
+         try {
+            PBlockPos previousBlockOffset = this.rtToWorldBlockOffset;
 
-         while (!this.buildQueue.isEmpty()) {
-            this.buildQueue.poll().run();
+            while (!this.buildQueue.isEmpty()) {
+               this.buildQueue.poll().run();
+            }
+
+            Vector3f worldOffset = toVec3f(MinecraftAccessor.getCameraPosition());
+            worldOffset.floor();
+            worldOffset.add((float)(-this.worldBlockSize) / 2.0F, (float)(-this.worldBlockSize) / 2.0F, (float)(-this.worldBlockSize) / 2.0F);
+            worldOffset.mul(0.0625F);
+            worldOffset.floor();
+            this.rtToWorldChunkOffset = new PChunkPos((int)worldOffset.x, (int)worldOffset.y, (int)worldOffset.z);
+            this.rtToWorldBlockOffset = new PChunkPos(this.rtToWorldChunkOffset.x, this.rtToWorldChunkOffset.y, this.rtToWorldChunkOffset.z).toBlockPos();
+            this.synchronizeChunks();
+            this.dirty = this.update(this.rootMemoryManager);
+            if (this.dirty && this.blockLightEnabled) {
+               this.lightRegistry.compileRegistry(this.rtToWorldBlockOffset, previousBlockOffset);
+            }
+
+            this.changeBuildStage(WorldRegistry.BuildStage.WAIT_FOR_UPLOAD);
+            compileCompleted = true;
+         } finally {
+            // A failed compile must not leave the worker permanently stuck in COMPILE.
+            if (!compileCompleted) {
+               this.buildStage = WorldRegistry.BuildStage.IDLE;
+            }
          }
-
-         Vector3f worldOffset = toVec3f(MinecraftAccessor.getCameraPosition());
-         worldOffset.floor();
-         worldOffset.add((float)(-this.worldBlockSize) / 2.0F, (float)(-this.worldBlockSize) / 2.0F, (float)(-this.worldBlockSize) / 2.0F);
-         worldOffset.mul(0.0625F);
-         worldOffset.floor();
-         this.rtToWorldChunkOffset = new PChunkPos((int)worldOffset.x, (int)worldOffset.y, (int)worldOffset.z);
-         this.rtToWorldBlockOffset = new PChunkPos(this.rtToWorldChunkOffset.x, this.rtToWorldChunkOffset.y, this.rtToWorldChunkOffset.z).toBlockPos();
-         this.synchronizeChunks();
-         this.dirty = this.update(this.rootMemoryManager);
-         if (this.dirty && this.blockLightEnabled) {
-            this.lightRegistry.compileRegistry(this.rtToWorldBlockOffset, previousBlockOffset);
-         }
-
-         this.changeBuildStage(WorldRegistry.BuildStage.WAIT_FOR_UPLOAD);
       }
    }
 
