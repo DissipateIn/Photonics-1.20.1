@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GL43;
 
 public class GlMemoryManager implements MemoryManager {
-   private int id;
+   private volatile int id;
    private final GlTarget target;
    private final boolean staticData;
    private final String name;
@@ -39,7 +39,8 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    @Override
-   public MemoryRegion allocate(int byteSize) {
+   public synchronized MemoryRegion allocate(int byteSize) {
+      this.ensureOpen();
       Iterator<MemoryRegion> memoryIterator = this.unusedBuffers.iterator();
 
       while (memoryIterator.hasNext()) {
@@ -87,7 +88,10 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    @Override
-   public boolean upload() {
+   public synchronized boolean upload() {
+      if (!this.isOpen()) {
+         return true;
+      }
       this.ensureAllocated();
       GL15.glBindBuffer(this.target.target, this.id);
 
@@ -120,30 +124,39 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    @Override
-   public void queueUpload(MemoryOwner memoryOwner) {
+   public synchronized void queueUpload(MemoryOwner memoryOwner) {
       if (memoryOwner == null) {
          System.err.println("Trying to upload null?");
-      } else {
+      } else if (this.isOpen()) {
          this.uploadQueue.addLast(memoryOwner);
       }
    }
 
    @Override
-   public void queueUploadPriority(MemoryOwner memoryOwner) {
+   public synchronized void queueUploadPriority(MemoryOwner memoryOwner) {
       if (memoryOwner == null) {
          System.err.println("Trying to upload null?");
-      } else {
+      } else if (this.isOpen()) {
          this.uploadQueue.addFirst(memoryOwner);
       }
    }
 
    @Override
-   public void free(MemoryRegion memoryRegion) {
-      memoryRegion.allocated = false;
-      this.unusedBuffers.add(memoryRegion);
+   public synchronized void free(MemoryRegion memoryRegion) {
+      if (this.isOpen()) {
+         memoryRegion.allocated = false;
+         this.unusedBuffers.add(memoryRegion);
+      }
    }
 
-   private void ensureAllocated() {
+   private void ensureOpen() {
+      if (!this.isOpen()) {
+         throw new IllegalStateException("Memory manager '" + this.name + "' has been freed");
+      }
+   }
+
+   private synchronized void ensureAllocated() {
+      this.ensureOpen();
       if (this.id == 0) {
          this.id = GL15.glGenBuffers();
          GL15.glBindBuffer(this.target.target, this.id);
@@ -162,11 +175,14 @@ public class GlMemoryManager implements MemoryManager {
    }
 
    @Override
-   public void free() {
-      if (this.id != 0) {
+   public synchronized void free() {
+      if (this.id > 0) {
          GL15.glDeleteBuffers(this.id);
-         this.id = -1;
       }
+      this.id = -1;
+      // Pending owners belong to the old GPU allocation and must not survive disposal.
+      this.uploadQueue.clear();
+      this.unusedBuffers.clear();
    }
 
    public int findInProgramIndex(int var1) {
@@ -191,6 +207,7 @@ public class GlMemoryManager implements MemoryManager {
 
       @Override
       public MemoryRegion allocate(int byteSize) {
+         GlMemoryManager.this.ensureOpen();
          Iterator<MemoryRegion> memoryIterator = this.unusedBuffers.iterator();
 
          while (memoryIterator.hasNext()) {
@@ -229,8 +246,10 @@ public class GlMemoryManager implements MemoryManager {
 
       @Override
       public void free(MemoryRegion memoryRegion) {
-         memoryRegion.allocated = false;
-         this.unusedBuffers.add(memoryRegion);
+         if (GlMemoryManager.this.isOpen()) {
+            memoryRegion.allocated = false;
+            this.unusedBuffers.add(memoryRegion);
+         }
       }
 
       @Override
