@@ -40,6 +40,7 @@ import net.irisshaders.iris.helpers.OptionalBoolean;
 import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.shaderpack.include.IncludeGraph;
 import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BlockElementFace;
 import net.minecraft.core.Direction;
@@ -68,6 +69,7 @@ public class Raytracer implements Destructable {
    private final PhotonicsConfig.Observer<Set<Block>> voxelizedBlockObserver;
 
    public Raytracer() {
+      RenderSystem.assertOnRenderThread();
       String shaderPackName = (String)Iris.getIrisConfig().getShaderPackName().orElseThrow(() -> new RuntimeException("No shaderpack selected!"));
       this.shaderPackPath = Iris.getShaderpacksDirectory().resolve(shaderPackName);
       ShaderPack buffers = (ShaderPack)Iris.getCurrentPack().orElseThrow();
@@ -133,6 +135,7 @@ public class Raytracer implements Destructable {
 
    @Override
    public void free() {
+      RenderSystem.assertOnRenderThread();
       synchronized (LOCK) {
          this.renderDispatcher.free();
          this.worldRegistry.free();

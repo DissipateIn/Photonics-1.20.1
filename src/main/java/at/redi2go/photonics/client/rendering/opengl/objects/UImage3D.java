@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.rendering.opengl.objects;
 
 import at.redi2go.photonics.client.rendering.opengl.GL;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.function.Supplier;
@@ -21,7 +22,7 @@ public class UImage3D extends TextureObject {
          new int[]{0, 0, 0, alpha ? 4 : 3, bytesPerChannel},
          GL.pGetInternalFormat((alpha ? "RGBA" : "RGB") + 8 * bytesPerChannel + dataType),
          32879,
-         GL11.glGenTextures(),
+         createTextureId(),
          true
       );
       this.resolutionSupplier = resolutionSupplier;
@@ -34,14 +35,21 @@ public class UImage3D extends TextureObject {
       GL11.glBindTexture(32879, 0);
    }
 
+   private static int createTextureId() {
+      RenderSystem.assertOnRenderThread();
+      return GL11.glGenTextures();
+   }
+
    @Override
    public void bind() {
+      RenderSystem.assertOnRenderThread();
       GL11.glBindTexture(32879, this.getTextureId());
       GL42.glBindImageTexture(this.getTextureUnit(), this.getTextureId(), 0, true, 0, 35002, this.getFormat());
    }
 
    @Override
    public void unbind() {
+      RenderSystem.assertOnRenderThread();
       GL11.glBindTexture(32879, this.getTextureId());
       GL42.glBindImageTexture(this.getTextureUnit(), 0, 0, true, 0, 35002, this.getFormat());
       GL11.glBindTexture(32879, 0);
@@ -49,6 +57,7 @@ public class UImage3D extends TextureObject {
 
    @Override
    public void clear(int value) {
+      RenderSystem.assertOnRenderThread();
       IntBuffer buffer = BufferUtils.createIntBuffer(1);
       buffer.put(value);
       buffer.flip();
@@ -57,6 +66,7 @@ public class UImage3D extends TextureObject {
 
    @Override
    public void updatePerFrame() {
+      RenderSystem.assertOnRenderThread();
       Vector3f resolution = this.resolutionSupplier.get();
       if ((float)this.dimensions[0] != resolution.x || (float)this.dimensions[1] != resolution.y || (float)this.dimensions[2] != resolution.z) {
          this.dimensions[0] = (int)Math.max(resolution.x, 1.0F);
@@ -79,6 +89,7 @@ public class UImage3D extends TextureObject {
 
    @Override
    public void free() {
+      RenderSystem.assertOnRenderThread();
       GL11.glDeleteTextures(this.textureId);
    }
 }

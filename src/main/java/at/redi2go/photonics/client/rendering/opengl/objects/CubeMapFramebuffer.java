@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.rendering.opengl.objects;
 
 import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.ByteBuffer;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -21,6 +22,7 @@ public class CubeMapFramebuffer extends TextureObject {
    }
 
    public void render(Consumer<Integer> consumer) {
+      RenderSystem.assertOnRenderThread();
       GL30.glBindFramebuffer(36160, this.fbo);
       GL11.glDrawBuffer(36064);
       GL30.glBindRenderbuffer(36161, this.depthBuffer);
@@ -39,6 +41,7 @@ public class CubeMapFramebuffer extends TextureObject {
    }
 
    private static int createCubeMapTexture(int size) {
+      RenderSystem.assertOnRenderThread();
       int texID = GL11.glGenTextures();
       GL11.glBindTexture(34067, texID);
 
@@ -57,12 +60,14 @@ public class CubeMapFramebuffer extends TextureObject {
 
    @Override
    public void bind() {
+      RenderSystem.assertOnRenderThread();
       GL13.glActiveTexture(33984 + this.getTextureUnit());
       GL11.glBindTexture(34067, this.getTextureId());
    }
 
    @Override
    public void unbind() {
+      RenderSystem.assertOnRenderThread();
       GL11.glBindTexture(34067, 0);
    }
 
@@ -77,6 +82,7 @@ public class CubeMapFramebuffer extends TextureObject {
 
    @Override
    public void free() {
+      RenderSystem.assertOnRenderThread();
       GL30.glDeleteFramebuffers(this.fbo);
       GL30.glDeleteRenderbuffers(this.depthBuffer);
       GL11.glDeleteTextures(this.textureId);

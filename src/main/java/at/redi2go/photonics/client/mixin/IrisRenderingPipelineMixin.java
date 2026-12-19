@@ -4,6 +4,7 @@ import at.redi2go.photonics.client.CompositeRendererExt;
 import at.redi2go.photonics.client.Raytracer;
 import at.redi2go.photonics.client.rendering.opengl.rendering.PhotonicsShader;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import java.util.ArrayList;
 import java.util.List;
@@ -156,6 +157,7 @@ public abstract class IrisRenderingPipelineMixin {
       )}
    )
    public void recalculateSizes0(CallbackInfo ci) {
+      RenderSystem.assertOnRenderThread();
       if (!Raytracer.isDisabled()) {
          Raytracer.INSTANCE.getMainRenderer().recalculateSizes();
       }
@@ -180,6 +182,7 @@ public abstract class IrisRenderingPipelineMixin {
       )}
    )
    public void beginTranslucents(CallbackInfo ci) {
+      RenderSystem.assertOnRenderThread();
       if (!Raytracer.isDisabled()) {
          Raytracer.INSTANCE.getMainRenderer().render();
       }

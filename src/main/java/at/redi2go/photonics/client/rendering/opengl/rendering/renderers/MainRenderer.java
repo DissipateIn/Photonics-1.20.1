@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.rendering.opengl.rendering.renderers;
 
 import at.redi2go.photonics.client.compat.Compat;
+import com.mojang.blaze3d.systems.RenderSystem;
 import at.redi2go.photonics.client.rendering.opengl.objects.Destructable;
 import at.redi2go.photonics.client.rendering.opengl.objects.GLMemoryCollection;
 import at.redi2go.photonics.client.rendering.opengl.objects.TextureObject;
@@ -52,6 +53,7 @@ public abstract class MainRenderer implements Destructable {
    public abstract void recalculateSizes();
 
    public void setup() {
+      RenderSystem.assertOnRenderThread();
       while (!this.worldRegistry.getGlQueue().isEmpty()) {
          Objects.requireNonNull(this.worldRegistry.getGlQueue().poll()).run();
       }
@@ -60,6 +62,7 @@ public abstract class MainRenderer implements Destructable {
    }
 
    public void bindProgramBuffers(int shaderId, IntSet usedBuffers) {
+      RenderSystem.assertOnRenderThread();
       int bindingPointIndex = 16;
 
       for (GlProgramBuffer buffer : (List<GlProgramBuffer>)this.foundMemories.computeIfAbsent(shaderId, id -> {
