@@ -13,7 +13,7 @@ public class Schematic {
    int width;
    int height;
    int depth;
-   int state;
+   volatile int state;
    int[] hashVector;
 
    public Schematic(int width, int height, int depth) {
@@ -36,8 +36,8 @@ public class Schematic {
       if (this.state != 0) {
          throw new IllegalStateException();
       } else {
-         SchematicAlgorithms.setup(this);
-         this.state = 1;
+         MultiThreader.runAndWait(this.width, x -> SchematicAlgorithms.setup(this, x));
+         this.state = INITIALIZED;
       }
    }
 
@@ -53,10 +53,11 @@ public class Schematic {
       if (this.state != 1) {
          throw new IllegalStateException();
       } else {
-         return MultiThreader.run(this.getWidth(), x -> {
-            SchematicAlgorithms.optimize(this, x);
-            this.state = 2;
-         });
+         // Workers read an immutable snapshot so adjacent X-slices cannot observe
+         // partially merged air entries written by another worker.
+         Schematic source = new Schematic(this.data.clone(), this.width, this.height, this.depth);
+         return MultiThreader.run(this.getWidth(), x -> SchematicAlgorithms.optimize(this, source, x))
+            .thenRun(() -> this.state = OPTIMIZED);
       }
    }
 

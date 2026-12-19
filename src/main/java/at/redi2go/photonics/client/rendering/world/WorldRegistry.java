@@ -5,13 +5,16 @@ import at.redi2go.photonics.client.rendering.opengl.objects.Destructable;
 import at.redi2go.photonics.client.rendering.opengl.objects.GlTarget;
 import at.redi2go.photonics.client.rendering.opengl.rendering.IRenderDispatcher;
 import at.redi2go.photonics.client.rendering.schematics.Schematic;
+import at.redi2go.photonics.client.rendering.util.MultiThreader;
 import at.redi2go.photonics.client.rendering.world.buffer.GlMemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryOwner;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryRegion;
 import at.redi2go.photonics.client.rendering.world.position.PBlockPos;
 import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -270,20 +273,30 @@ public class WorldRegistry implements MemoryOwner, Destructable {
    public boolean update(MemoryManager memoryManager) {
       Arrays.fill(this.rootSchematic.getData(), 0);
 
-      for (Entry<PChunkPos, PChunk> entry : this.chunks.entrySet()) {
-         PChunkPos chunkPos = entry.getKey();
-         PChunk chunk = entry.getValue();
-         PChunkPos rtChunkPos = new PChunkPos(chunkPos.x, chunkPos.y, chunkPos.z);
-         rtChunkPos.sub(this.rtToWorldChunkOffset.x, this.rtToWorldChunkOffset.y, this.rtToWorldChunkOffset.z);
-         if (rtChunkPos.x >= 0
-            && rtChunkPos.x < this.worldChunkSize
-            && rtChunkPos.y >= 0
-            && rtChunkPos.y < this.worldChunkSize
-            && rtChunkPos.z >= 0
-            && rtChunkPos.z < this.worldChunkSize) {
-            chunk.update(this.cbMemoryManager);
-            this.rootSchematic.setEntry(rtChunkPos.x, rtChunkPos.y, rtChunkPos.z, chunk.getMemory().begin >> 2);
-         }
+      // The compiler thread owns the chunk map. Snapshot its entries before
+      // dispatching independent chunk updates; workers write distinct schematic
+      // cells and each PChunk is assigned to exactly one worker.
+      List<Entry<PChunkPos, PChunk>> chunkEntries = new ArrayList<>(this.chunks.entrySet());
+      int workerCount = Math.min(chunkEntries.size(), MultiThreader.getThreadCount());
+      if (workerCount > 0) {
+         MultiThreader.runAndWait(workerCount, workerIndex -> {
+            for (int i = workerIndex; i < chunkEntries.size(); i += workerCount) {
+               Entry<PChunkPos, PChunk> entry = chunkEntries.get(i);
+               PChunkPos chunkPos = entry.getKey();
+               PChunk chunk = entry.getValue();
+               PChunkPos rtChunkPos = new PChunkPos(chunkPos.x, chunkPos.y, chunkPos.z);
+               rtChunkPos.sub(this.rtToWorldChunkOffset.x, this.rtToWorldChunkOffset.y, this.rtToWorldChunkOffset.z);
+               if (rtChunkPos.x >= 0
+                  && rtChunkPos.x < this.worldChunkSize
+                  && rtChunkPos.y >= 0
+                  && rtChunkPos.y < this.worldChunkSize
+                  && rtChunkPos.z >= 0
+                  && rtChunkPos.z < this.worldChunkSize) {
+                  chunk.update(this.cbMemoryManager);
+                  this.rootSchematic.setEntry(rtChunkPos.x, rtChunkPos.y, rtChunkPos.z, chunk.getMemory().begin >> 2);
+               }
+            }
+         });
       }
 
       try {
@@ -294,6 +307,9 @@ public class WorldRegistry implements MemoryOwner, Destructable {
          memoryManager.queueUpload(this);
          return true;
       } catch (ExecutionException | InterruptedException var7) {
+         if (var7 instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+         }
          throw new RuntimeException(var7);
       }
    }
