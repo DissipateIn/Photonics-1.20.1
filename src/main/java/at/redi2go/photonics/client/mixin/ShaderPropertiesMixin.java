@@ -99,7 +99,7 @@ public abstract class ShaderPropertiesMixin implements PhotonicsProperties {
 
    @Inject(
       method = {"<init>(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/option/ShaderPackOptions;Ljava/lang/Iterable;)V"},
-      at = {@At("CTOR_HEAD")}
+      at = {@At(value = "INVOKE", target = "Ljava/lang/Object;<init>()V", shift = At.Shift.AFTER)}
    )
    private void defaultInit2(String contents, ShaderPackOptions shaderPackOptions, Iterable environmentDefines, CallbackInfo ci) {
       this.photonics$resetDefaults();
