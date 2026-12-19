@@ -27,8 +27,10 @@ public class SodiumWorldRendererMixin {
       at = {@At("HEAD")}
    )
    public void drawChunkLayer(RenderType renderLayer, PoseStack matrixStack, double x, double y, double z, CallbackInfo ci) {
-      // Embeddium 0.3.x takes a PoseStack and builds the ChunkRenderMatrices itself
-      if (renderLayer == RenderType.solid()) {
+      // Embeddium 0.3.x takes a PoseStack and builds the ChunkRenderMatrices itself.
+      // Do not schedule the custom terrain pass when Photonics is inactive or
+      // before Embeddium has finished creating its section manager.
+      if (!Raytracer.isDisabled() && this.renderSectionManager != null && renderLayer == RenderType.solid()) {
          this.renderSectionManager.renderLayer(ChunkRenderMatrices.from(matrixStack), Raytracer.VOXEL, x, y, z);
       }
    }
