@@ -303,17 +303,28 @@ public class LightRegistry implements Destructable {
    }
 
    private void storeLights() {
-      FloatBuffer buffer = this.lightsMemory.getMemory().getBuffer().asFloatBuffer();
-
-      for (LightInstance light : this.tracedLights) {
-         buffer.position(12 * light.index());
-         BlockLightInfo lightInfo = light.type();
-         Vector4f[] data = lightInfo.toVector4Array(light.position(), light.blockId());
-
-         for (Vector4f vec : data) {
-            store(vec, buffer);
-         }
+      LightInstance[] lights = this.tracedLights;
+      int workerCount = Math.min(lights.length, MultiThreader.getThreadCount());
+      if (workerCount == 0) {
+         return;
       }
+
+      // Each worker gets an independent view (and position) over the same
+      // backing buffer. Light indices identify disjoint 12-float records.
+      FloatBuffer sharedBuffer = this.lightsMemory.getMemory().getBuffer().asFloatBuffer();
+      MultiThreader.runAndWait(workerCount, workerIndex -> {
+         FloatBuffer buffer = sharedBuffer.duplicate();
+         for (int i = workerIndex; i < lights.length; i += workerCount) {
+            LightInstance light = lights[i];
+            buffer.position(12 * light.index());
+            BlockLightInfo lightInfo = light.type();
+            Vector4f[] data = lightInfo.toVector4Array(light.position(), light.blockId());
+
+            for (Vector4f vec : data) {
+               store(vec, buffer);
+            }
+         }
+      });
    }
 
    private void createTracedLights(LightInstance[] lights, PBlockPos previousOffset) {
