@@ -117,7 +117,7 @@ public class GlMemoryManager implements MemoryManager {
       for (MemoryOwner owner : owners) {
          synchronized (owner) {
             MemoryRegion region = owner.getMemory();
-            if (region == null || !region.allocated) {
+            if (region == null || !region.isValid()) {
                continue;
             }
 
@@ -141,7 +141,7 @@ public class GlMemoryManager implements MemoryManager {
                      UploadSnapshot snapshot = snapshots.get(i);
                      MemoryRegion region = snapshot.region;
                      // Allocation/free/reuse is serialized by this manager monitor.
-                     if (region.allocated && region.generation == snapshot.generation) {
+                     if (region.isValid() && region.generation == snapshot.generation) {
                         GL15.glBufferSubData(this.target.target, (long)region.begin, snapshot.data);
                         uploaded[i] = true;
                      }
@@ -159,7 +159,7 @@ public class GlMemoryManager implements MemoryManager {
             UploadSnapshot snapshot = snapshots.get(i);
             synchronized (snapshot.owner) {
                if (snapshot.owner.getMemory() == snapshot.region
-                  && snapshot.region.allocated
+                  && snapshot.region.isValid()
                   && snapshot.region.generation == snapshot.generation) {
                   snapshot.owner.afterUpload();
                }
@@ -265,11 +265,13 @@ public class GlMemoryManager implements MemoryManager {
 
    private class BufferRegion implements MemoryManager {
       private final MemoryRegion memory;
+      private final long memoryGeneration;
       private int index;
       public final Queue<MemoryRegion> unusedBuffers = new ConcurrentLinkedQueue<>();
 
       public BufferRegion(MemoryRegion region) {
          this.memory = region;
+         this.memoryGeneration = region.generation;
          this.index = region.begin;
       }
 
@@ -278,10 +280,17 @@ public class GlMemoryManager implements MemoryManager {
          return this.memory.end - this.memory.begin;
       }
 
+      private void ensureActive() {
+         if (!this.memory.isValid() || this.memory.generation != this.memoryGeneration) {
+            throw new IllegalStateException("Parent memory region has been freed or reused");
+         }
+      }
+
       @Override
       public MemoryRegion allocate(int byteSize) {
          synchronized (GlMemoryManager.this) {
             GlMemoryManager.this.ensureOpen();
+            this.ensureActive();
             Iterator<MemoryRegion> memoryIterator = this.unusedBuffers.iterator();
 
             while (memoryIterator.hasNext()) {
@@ -300,7 +309,7 @@ public class GlMemoryManager implements MemoryManager {
                throw new OutOfMemoryError("Could not allocate " + byteSize + " bytes");
             } else {
                this.index += byteSize;
-               return new MemoryRegion(GlMemoryManager.this.buffer.slice(begin, end - begin).order(GlMemoryManager.this.buffer.order()), begin, end);
+               return new MemoryRegion(GlMemoryManager.this.buffer.slice(begin, end - begin).order(GlMemoryManager.this.buffer.order()), begin, end, this.memory);
             }
          }
       }
@@ -326,7 +335,9 @@ public class GlMemoryManager implements MemoryManager {
             if (GlMemoryManager.this.isOpen() && memoryRegion != null && memoryRegion.allocated) {
                memoryRegion.allocated = false;
                memoryRegion.generation++;
-               this.unusedBuffers.add(memoryRegion);
+               if (this.memory.isValid() && this.memory.generation == this.memoryGeneration) {
+                  this.unusedBuffers.add(memoryRegion);
+               }
             }
          }
       }
