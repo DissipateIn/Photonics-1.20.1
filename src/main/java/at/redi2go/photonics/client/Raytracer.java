@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import me.jellysquid.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.helpers.OptionalBoolean;
 import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.shaderpack.include.IncludeGraph;
 import net.minecraft.client.Minecraft;
@@ -157,7 +158,12 @@ public class Raytracer implements Destructable {
          boolean shaderPackSupported = Boolean.parseBoolean(PATCHED_SHADERPACK_PROPERTIES.getOrDefault("photonics.supported", false).toString());
          return !shaderPackSupported ? false : Boolean.parseBoolean(SHADERPACK_CHANGED_OPTIONS.getOrDefault("PHOTONICS_ENABLED", "true"));
       } else {
-         return getProperties().map(PhotonicsProperties::isPhotonicsEnabled).map(e -> e.orElse(false)).orElse(false);
+         // DEFAULT means "not explicitly set". For packs that declare photonics.supported=true
+         // (or simply ship photonics.* keys), treat DEFAULT as enabled so raytracing actually runs.
+         return getProperties()
+            .map(PhotonicsProperties::isPhotonicsEnabled)
+            .map(e -> e == OptionalBoolean.FALSE ? false : e.orElse(true))
+            .orElse(false);
       }
    }
 
