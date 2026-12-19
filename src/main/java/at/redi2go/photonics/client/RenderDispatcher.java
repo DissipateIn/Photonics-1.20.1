@@ -116,19 +116,21 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
       if (previous != null && previous.level() == level
          && previous.gameTime() == gameTime && previous.renderRadius() == renderRadius) {
          this.worldSnapshot = new WorldSnapshot(
-            level, gameTime, renderRadius, previous.nonEmptyChunks(),
+            level, gameTime, renderRadius, previous.inboundNonEmptyChunks(), previous.nonEmptyChunks(),
             cameraPosition.x, cameraPosition.y, cameraPosition.z
          );
          return;
       }
 
       Vec3 cameraChunkPosition = cameraPosition.multiply(0.0625, 0.0625, 0.0625);
+      int snapshotRadius = Math.max(renderRadius, 16);
+      Set<PChunkPos> inboundNonEmptyChunks = new HashSet<>();
       Set<PChunkPos> nonEmptyChunks = new HashSet<>();
       Map<Long, LevelChunk> loadedChunks = new HashMap<>();
 
-      for (int x = -renderRadius; x < renderRadius; x++) {
-         for (int y = -renderRadius; y < renderRadius; y++) {
-            for (int z = -renderRadius; z < renderRadius; z++) {
+      for (int x = -snapshotRadius; x < snapshotRadius; x++) {
+         for (int y = -snapshotRadius; y < snapshotRadius; y++) {
+            for (int z = -snapshotRadius; z < snapshotRadius; z++) {
                PChunkPos chunkPos = new PChunkPos(
                   (int)(cameraChunkPosition.x + (double)x),
                   (int)(cameraChunkPosition.y + (double)y),
@@ -157,6 +159,11 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
                   if (sectionIndex >= 0 && sectionIndex < sections.length
                      && sections[sectionIndex] != null && !sections[sectionIndex].hasOnlyAir()) {
                      nonEmptyChunks.add(chunkPos);
+                     if (x >= -renderRadius && x < renderRadius
+                        && y >= -renderRadius && y < renderRadius
+                        && z >= -renderRadius && z < renderRadius) {
+                        inboundNonEmptyChunks.add(chunkPos);
+                     }
                   }
                }
             }
@@ -164,7 +171,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
       }
 
       this.worldSnapshot = new WorldSnapshot(
-         level, gameTime, renderRadius, Set.copyOf(nonEmptyChunks),
+         level, gameTime, renderRadius, Set.copyOf(inboundNonEmptyChunks), Set.copyOf(nonEmptyChunks),
          cameraPosition.x, cameraPosition.y, cameraPosition.z
       );
    }
@@ -176,8 +183,8 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
          return Set.of();
       }
 
-      Set<PChunkPos> copy = new HashSet<>(snapshot.nonEmptyChunks().size());
-      for (PChunkPos pos : snapshot.nonEmptyChunks()) {
+      Set<PChunkPos> copy = new HashSet<>(snapshot.inboundNonEmptyChunks().size());
+      for (PChunkPos pos : snapshot.inboundNonEmptyChunks()) {
          copy.add(new PChunkPos(pos.x, pos.y, pos.z));
       }
       return copy;
@@ -199,6 +206,7 @@ public class RenderDispatcher implements IRenderDispatcher, Destructable {
       net.minecraft.client.multiplayer.ClientLevel level,
       long gameTime,
       int renderRadius,
+      Set<PChunkPos> inboundNonEmptyChunks,
       Set<PChunkPos> nonEmptyChunks,
       double cameraX,
       double cameraY,
