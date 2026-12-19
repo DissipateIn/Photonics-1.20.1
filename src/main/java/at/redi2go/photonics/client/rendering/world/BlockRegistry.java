@@ -25,7 +25,6 @@ import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -192,22 +191,6 @@ public class BlockRegistry implements Destructable {
       }
 
       return this.memoryManager.upload();
-   }
-
-   public PBlock getBlock(PBlockPos blockPosition) {
-      Level level = Minecraft.getInstance().level;
-      if (level == null) {
-         return null;
-      } else {
-         BlockState blockState;
-         try {
-            blockState = level.getBlockState(new BlockPos(blockPosition.x, blockPosition.y, blockPosition.z));
-         } catch (Exception var5) {
-            blockState = Blocks.AIR.defaultBlockState();
-         }
-
-         return this.getBlock(blockState);
-      }
    }
 
    public PBlock getBlock(BlockState blockState) {
