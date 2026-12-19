@@ -6,7 +6,8 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "mixins": [
+  "client": [
+    "BakedQuadMixin",
     "BlockElementFaceMixin",
     "BlockModelRendererMixin",
     "BlockOcclusionCacheMixin",
@@ -15,16 +16,19 @@
     "CommonUniformsMixin",
     "CompositeRendererMixin",
     "DefaultTerrainRenderPassesMixin",
+    "FaceBakeryMixin",
     "FinalRenderPassMixin",
     "GameRendererAccessor",
     "GameRendererMixin",
     "GlProgramMixin",
     "IncludeGraphMixin",
+    "IrisChunkProgramOverridesMixin",
     "IrisImagesMixin",
     "IrisRenderingPipelineMixin",
     "IrisSamplersMixin",
     "JcppProcessorMixin",
     "LanguageMapMixin",
+    "ModelElementMixin",
     "ProgramBuilderMixin",
     "ProgramIdMixin",
     "ReloadableResourceManagerAccessor",
@@ -33,15 +37,9 @@
     "ShaderPackSourceNamesMixin",
     "ShaderPropertiesMixin",
     "ShadowCompositeRendererMixin",
+    "SodiumTerrainPipelineAccessor",
     "SodiumWorldRendererMixin",
     "VertexBufferMixin",
-    "IrisChunkProgramOverridesMixin",
-    "SodiumTerrainPipelineAccessor"
-  ],
-  "client": [
-    "BakedQuadMixin",
-    "FaceBakeryMixin",
-    "ModelElementMixin",
     "WorldRendererMixin"
   ]
 }
