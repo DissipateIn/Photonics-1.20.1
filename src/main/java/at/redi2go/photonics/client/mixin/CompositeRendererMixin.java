@@ -58,8 +58,12 @@ public class CompositeRendererMixin implements CompositeRendererExt {
    )
    public void use(FullScreenQuadRenderer var1, Operation var2, @Local(ordinal = 0) int var3) {
       Raytracer.bindBuffers(this.programId);
-      if (this.photonicsShaders != null && this.programId > 0) {
-         this.photonicsShaders.get(var3).bindFramebuffer();
+      if (this.photonicsShaders != null && this.programId > 0
+         && var3 >= 0 && var3 < this.photonicsShaders.size()) {
+         PhotonicsShader shader = this.photonicsShaders.get(var3);
+         if (shader != null) {
+            shader.bindFramebuffer();
+         }
          if (Raytracer.CURRENT_FRAMEBUFFER != null) {
             Raytracer.CURRENT_FRAMEBUFFER.bind();
          }
