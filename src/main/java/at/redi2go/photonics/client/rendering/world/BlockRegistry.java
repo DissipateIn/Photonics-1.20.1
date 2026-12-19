@@ -142,6 +142,7 @@ public class BlockRegistry implements Destructable {
    );
    private final MemoryManager memoryManager;
    private final Map<BlockState, PBlock> blockSchematicCache = new ConcurrentHashMap<>();
+   private volatile boolean active = true;
    private final PreparableReloadListener resourceReloadListener = Compat.listener(this::reloadBlockModels);
 
    public BlockRegistry(MemoryManager memoryManager) {
@@ -219,14 +220,19 @@ public class BlockRegistry implements Destructable {
             return block;
          } else {
             final PBlock newBlock = new PBlock(IrisUtil.getBlockId(blockState), () -> EMPTY_BLOCK);
-            Raytracer.INSTANCE.getWorldRegistry().getLightRegistry().registerBlockState(blockState, newBlock);
-            this.blockSchematicCache.put(blockState, newBlock);
+            synchronized (Raytracer.LOCK) {
+               if (!this.isCurrentRegistry()) {
+                  return null;
+               }
+               Raytracer.INSTANCE.getWorldRegistry().getLightRegistry().registerBlockState(blockState, newBlock);
+               this.blockSchematicCache.put(blockState, newBlock);
+            }
             Schematic schematic = loadSchematicFromDisk(blockState, false);
             if (schematic == null) {
-               BlockBuilder.streamBlockBuild(blockState, newBlock);
+               BlockBuilder.streamBlockBuild(blockState, newBlock, this);
             } else {
                schematic.initialize();
-               schematic.optimizeThreaded().thenRun(() -> Raytracer.INSTANCE.queueUrgentBuildJob(() -> newBlock.setCompiledSchematicSupplier(() -> schematic)));
+               schematic.optimizeThreaded().thenRun(() -> this.queueSchematicUpdate(newBlock, schematic));
             }
 
             return newBlock;
@@ -235,25 +241,60 @@ public class BlockRegistry implements Destructable {
    }
 
    public void reloadBlockModels() {
-      Raytracer.INSTANCE
-         .queueUrgentBuildJob(
+      this.queueBuildJob(
             () -> {
                for (Entry<BlockState, PBlock> entry : this.blockSchematicCache.entrySet()) {
                   Schematic schematic = loadSchematicFromDisk(entry.getKey(), false);
                   if (schematic == null) {
-                     BlockBuilder.streamBlockBuild(entry.getKey(), entry.getValue());
+                     BlockBuilder.streamBlockBuild(entry.getKey(), entry.getValue(), this);
                   } else {
                      schematic.initialize();
                      schematic.optimizeThreaded()
-                        .thenRun(() -> Raytracer.INSTANCE.queueUrgentBuildJob(() -> entry.getValue().setCompiledSchematicSupplier(() -> schematic)));
+                        .thenRun(() -> this.queueSchematicUpdate(entry.getValue(), schematic));
                   }
                }
             }
          );
    }
 
+   private boolean isCurrentRegistry() {
+      return this.active && Raytracer.INSTANCE != null && Raytracer.INSTANCE.getBlockRegistry() == this;
+   }
+
+   public void queueBuildJob(Runnable job) {
+      synchronized (Raytracer.LOCK) {
+         if (this.isCurrentRegistry()) {
+            Raytracer.INSTANCE.queueUrgentBuildJob(() -> {
+               if (this.isCurrentRegistry()) {
+                  job.run();
+               }
+            });
+         }
+      }
+   }
+
+   public void queueOpenGLJob(Runnable job) {
+      synchronized (Raytracer.LOCK) {
+         if (this.isCurrentRegistry()) {
+            Raytracer.INSTANCE.queueOpenGLJob(() -> {
+               if (this.isCurrentRegistry()) {
+                  job.run();
+               }
+            });
+         }
+      }
+   }
+
+   public void queueSchematicUpdate(PBlock block, Schematic schematic) {
+      this.queueBuildJob(() -> {
+         block.setCompiledSchematicSupplier(() -> schematic);
+         block.update(this.memoryManager);
+      });
+   }
+
    @Override
    public void free() {
+      this.active = false;
       this.blockSchematicCache.clear();
       PBlock.numAllocated = 0;
       ((ReloadableResourceManagerAccessor)Minecraft.getInstance().getResourceManager()).getListeners().remove(this.resourceReloadListener);
