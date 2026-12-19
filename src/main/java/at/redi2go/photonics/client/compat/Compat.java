@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.Window;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.IntSupplier;
+import java.util.function.Consumer;
 import net.irisshaders.iris.gl.sampler.GlSampler;
 import net.irisshaders.iris.gl.sampler.SamplerHolder;
 import net.irisshaders.iris.gl.texture.TextureType;
@@ -40,11 +41,15 @@ public final class Compat {
    }
 
    public static PreparableReloadListener listener(final Runnable var0) {
+      return listener(resourceManager -> var0.run());
+   }
+
+   public static PreparableReloadListener listener(final Consumer<ResourceManager> var0) {
       return new PreparableReloadListener() {
          public CompletableFuture<Void> reload(
             PreparationBarrier var1, ResourceManager var2, ProfilerFiller var3, ProfilerFiller var4, Executor var5, Executor var6
          ) {
-            return var1.wait(Unit.INSTANCE).thenRunAsync(var0, var6);
+            return var1.wait(Unit.INSTANCE).thenRunAsync(() -> var0.accept(var2), var6);
          }
       };
    }
